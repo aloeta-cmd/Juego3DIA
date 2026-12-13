@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#2a1d33" />
+  <meta name="description" content="Salinar: shooter en primera persona en una salina abandonada." />
+  <title>Salinar</title>
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+</head>
+<body>
+  <div id="app"></div>
+  <div id="hud">
+    <div id="crosshair"><i></i><i></i><i></i><i></i></div>
+    <div id="hitmarker"></div>
+    <div id="ammo"><span id="ammo-mag">24</span><small>/<span id="ammo-res">96</span></small></div>
+    <div id="reload-hint" class="hidden">R · Recargar</div>
+  </div>
+  <div id="overlay">
+    <div class="panel">
+      <h1 id="overlay-title">SALINAR</h1>
+      <p class="sub">La salina despertó. Los Cristálidos no quieren visitas.</p>
+      <button id="btn-play">Jugar</button>
+      <p class="help">WASD moverse · Ratón apuntar · Clic disparar · Espacio saltar · Shift correr · R recargar · Esc pausa</p>
+      <p id="lock-msg" class="warn"></p>
+      <p class="version"></p>
+    </div>
+  </div>
+  <div id="update-toast" class="hidden">Nueva versión disponible <button id="btn-update">Recargar</button></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
