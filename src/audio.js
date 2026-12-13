@@ -104,6 +104,14 @@ export class Sound {
     this._tone(1.5, { type: 'sine', freq: 50, freqEnd: 25, gain: 0.4 * vol, delay: 0.1 });
   }
 
+  grapple() {
+    if (!this.ctx) return;
+    this._noise(0.25, { type: 'bandpass', freq: 1200, freqEnd: 3500, q: 2, gain: 0.3 });
+    this._tone(0.08, { type: 'triangle', freq: 1800, freqEnd: 2600, gain: 0.12, delay: 0.18 });
+  }
+
+  splash() { if (!this.ctx) return; this._noise(0.18, { type: 'bandpass', freq: 700 + Math.random() * 300, freqEnd: 300, q: 1, gain: 0.12 }); }
+
   weaponSwitch() {
     if (!this.ctx) return;
     this._noise(0.05, { freq: 2600, q: 5, gain: 0.2 });

@@ -265,7 +265,7 @@ export class Enemy {
     const dist = Math.hypot(dx, dz);
     const dy = P.y - this.pos.y;
     const plat = g.level.platform;
-    const onPlat = p => p.x > plat.minX - 0.2 && p.x < plat.maxX + 0.2 && p.z > plat.minZ - 0.2 && p.z < plat.maxZ + 0.2 && p.y > plat.y - 0.6;
+    const onPlat = p => !!plat && p.x > plat.minX - 0.2 && p.x < plat.maxX + 0.2 && p.z > plat.minZ - 0.2 && p.z < plat.maxZ + 0.2 && p.y > plat.y - 0.6;
     const playerUp = onPlat(P), meUp = this.cfg.flying ? false : onPlat(this.pos);
 
     if (this.sees && dist < 9 && (this.cfg.flying || Math.abs(dy) < 1.2)) { out.x = dx / dist; out.z = dz / dist; return; }

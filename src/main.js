@@ -12,6 +12,9 @@ import { Enemy, Projectiles } from './enemies.js';
 import { Pickups } from './pickups.js';
 import { Mission } from './mission.js';
 import { StormMission } from './mission2.js';
+import { buildCavernas } from './cavernas.js';
+import { CavernMission } from './mission3.js';
+import { Grapple } from './grapple.js';
 import { Hud } from './hud.js';
 import { setupPWA } from './pwa.js';
 import { TouchControls } from './touch.js';
@@ -103,6 +106,7 @@ const touch = new TouchControls(input, $('touch-ui'), { onPause: () => game.stat
 const sound = new Sound();
 const hud = new Hud();
 const projectiles = new Projectiles(scene);
+const grapple = new Grapple(scene);
 const pickups = new Pickups(scene);
 
 const dust = quality.name === 'baja' ? null : new Dust(scene, quality.name === 'alta' ? 700 : 360);
@@ -111,12 +115,13 @@ const dust = quality.name === 'baja' ? null : new Dust(scene, quality.name === '
 export const MISSIONS = [
   { id: 'salina', name: 'Operación Salmuera', where: 'La salina al atardecer', build: buildSalina, Mission },
   { id: 'refineria', name: 'Tormenta en la Refinería', where: 'La refinería, de noche y en plena tormenta de sal', build: buildRefineria, Mission: StormMission },
+  { id: 'cavernas', name: 'Cavernas de Salmuera', where: 'Bajo la salina: terrazas, agua salada y el gancho de cristal', build: buildCavernas, Mission: CavernMission },
 ];
 
 const game = {
   state: 'menu', // menu | playing | paused | dead | won
   touchMode: null,
-  scene, camera, level: null, player, weapon, effects, sound, input, hud, nav: null, projectiles, pickups, quality,
+  scene, camera, level: null, player, weapon, grapple, effects, sound, input, hud, nav: null, projectiles, pickups, quality,
   missionId: null,
   enemies: [],
   difficulty: 1,
@@ -199,6 +204,8 @@ function loadMission(id) {
   game.nav = new NavField(level);
   game.missionId = def.id;
   game.missionDef = def;
+  grapple.setAnchors(level.anchors);
+  touch.setGrapple?.(grapple.enabled);
   game.mission = new def.Mission(game);
   applyAtmosphere(level.atmos);
   $('boss-name').textContent = game.mission.bossName || '';
@@ -242,7 +249,7 @@ function applyQuality() {
   camera.far = scene.fog.far + 40; camera.updateProjectionMatrix();
   $('set-note').textContent = `Calidad actual: ${quality.name} · resolución ${renderScale.toFixed(2)}x`;
 }
-loadMission(new URLSearchParams(location.search).get('mision') === '2' ? 'refineria' : 'salina');
+loadMission(MISSIONS[Math.max(0, Math.min(MISSIONS.length - 1, (+new URLSearchParams(location.search).get('mision') || 1) - 1))].id);
 
 // ---------- Ajustes ----------
 function applySettings() {
@@ -287,7 +294,7 @@ $('btn-settings').addEventListener('click', () => $('settings').classList.toggle
 applySettings();
 
 // ---------- Táctil / móvil ----------
-const HELP_PAD = 'Stick izq. moverse · Stick der. apuntar · RT disparar · A saltar · X recargar (mantener: usar) · B agacharse · Y/RB/LB armas · LT correr · Start pausa';
+const HELP_PAD = 'Stick izq. moverse · Stick der. apuntar · RT disparar · A saltar · X recargar (mantener: usar) · B agacharse · Y/LB armas · RB gancho · LT correr · Start pausa';
 function setPadMode(on) {
   if (game.padMode === on) return;
   game.padMode = on;
@@ -302,7 +309,7 @@ function setTouchMode(on) {
   $('reload-hint').textContent = on ? 'Recargar ↻' : 'R · Recargar';
   $('help').textContent = on
     ? 'Joystick izquierdo moverse · Arrastra a la derecha para apuntar · ◎ disparar'
-    : 'WASD moverse · Ratón apuntar · Clic disparar · Espacio saltar · Shift correr · R recargar · 1-3/rueda/Q armas · C agacharse · E usar · Esc pausa';
+    : 'WASD moverse · Ratón apuntar · Clic disparar · Espacio saltar · Shift correr · R recargar · 1-3/rueda/Q armas · C agacharse · E usar · Clic der./G gancho · Esc pausa';
   checkOrientation();
 }
 setTouchMode(isTouchDevice());
@@ -391,6 +398,7 @@ function newGame(missionId = game.missionId) {
   effects.clearDecals();
   hud.clearDamage();
   player.reset();
+  grapple.cancel(player);
   weapon.reset();
   game.stats = { score: 0, kills: 0, shots: 0, hits: 0, time: 0, damageTaken: 0 };
   for (const [k, x, y, z] of game.level.pickups) pickups.spawn(k, new THREE.Vector3(x, y, z), { fixed: true });
@@ -568,6 +576,7 @@ function frame(time) {
   if (game.state === 'playing' && game.stats) {
     game.stats.time += player.alive ? dt : 0;
     if ((game.touchMode || game.padMode) && settings.aimAssist && player.alive) aimAssist(dt);
+    grapple.update(dt, input, game);
     player.update(dt, input, input.sensitivity);
     weapon.update(dt, input, game);
     // campo de flujo hacia el jugador (o la base de las escaleras si está en la plataforma)
@@ -630,7 +639,7 @@ function ambience(dt, time) {
   sound.setIntensity(game.state === 'playing' ? phaseI : game.state === 'dead' ? 0 : 0.2);
   if (game.state === 'playing' && player.alive) {
     const stepIdx = Math.floor(player.bobT / Math.PI);
-    if (stepIdx !== lastStep) { lastStep = stepIdx; if (player.onGround && player.speed > 1.5) sound.step(); }
+    if (stepIdx !== lastStep) { lastStep = stepIdx; if (player.onGround && player.speed > 1.5) (player.inWater ? sound.splash() : sound.step()); }
     if (player.health <= 30) { beatT -= dt; if (beatT <= 0) { beatT = 0.9; sound.heartbeat(); } }
   }
   if (game.state === 'menu') {

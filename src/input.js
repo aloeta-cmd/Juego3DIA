@@ -74,7 +74,7 @@ export class Input {
   /**
    * Mando (Gamepad API, distribución estándar). Se consulta cada fotograma.
    * Stick izq. mover · stick der. mirar · RT disparar · A saltar · X recargar · B agacharse (alterna)
-   * Y / RB siguiente arma · LB arma anterior · LT o pulsar stick izq. correr · mantener X usar · Start pausa
+   * Y siguiente arma · LB arma anterior · RB gancho · LT o pulsar stick izq. correr · mantener X usar · Start pausa
    */
   pollGamepad(dt) {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
@@ -103,7 +103,8 @@ export class Input {
     if (edge(0)) this.pressed.add('PadA');
     if (edge(2)) this.pressed.add('PadX');
     if (edge(1)) pad.crouch = !pad.crouch;
-    if (edge(3) || edge(5)) this.pressed.add('PadNext');
+    if (edge(3)) this.pressed.add('PadNext');
+    if (edge(5)) this.pressed.add('PadRB');
     if (edge(4)) this.pressed.add('PadPrev');
     if (edge(9)) this.pressed.add('PadStart');
     if (pad.sprint) pad.crouch = false;

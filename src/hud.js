@@ -162,7 +162,7 @@ export class Hud {
     if (showBoss) {
       const shielded = boss.shieldsUp;
       el.bossBar.classList.toggle('shielded', shielded);
-      const frac = shielded ? boss.shields.reduce((a, p) => a + Math.max(0, p.hp) / p.maxHp, 0) / boss.shields.length : boss.hpFrac;
+      const frac = shielded && boss.shields.length ? boss.shields.reduce((a, p) => a + Math.max(0, p.hp) / p.maxHp, 0) / boss.shields.length : boss.hpFrac;
       this.set('bhp', el.bossHp, 'width', `${frac * 100}%`);
     }
     // usar
@@ -179,6 +179,15 @@ export class Hud {
     }
     this.updateMarkers(game);
     this.updateDamageNumbers(dt, game.camera);
+    // anclaje del gancho apuntado
+    if (!this.gHint) { this.gHint = document.createElement('div'); this.gHint.id = 'grapple-hint'; this.el.markers.appendChild(this.gHint); }
+    const gt = game.grapple?.target;
+    if (gt) {
+      _p.copy(gt.pos).project(game.camera);
+      this.gHint.style.display = '';
+      this.gHint.style.left = `${((_p.x + 1) / 2) * innerWidth}px`;
+      this.gHint.style.top = `${((1 - _p.y) / 2) * innerHeight}px`;
+    } else this.gHint.style.display = 'none';
   }
 
   updateMarkers(game) {

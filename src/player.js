@@ -38,6 +38,7 @@ export class Player {
     this.sprinting = false;
     this.crouching = false;
     this.crouchK = 0;
+    this.grappling = false;
     this.height = HEIGHT;
     this.speed = 0;
   }
@@ -72,21 +73,25 @@ export class Player {
     this.crouchK += ((this.crouching ? 1 : 0) - this.crouchK) * Math.min(1, dt * 12);
     this.height = this.crouching ? CROUCH_H : HEIGHT;
     this.sprinting = this.alive && !this.crouching && input.sprint && my > 0.3;
-    const speed = this.crouching ? CROUCH_SPEED : this.sprinting ? SPRINT : WALK;
+    // agua salada: frena
+    const water = this.level.water;
+    this.inWater = !!water && this.pos.y < water.y - 0.05;
+    const speed = (this.crouching ? CROUCH_SPEED : this.sprinting ? SPRINT : WALK) * (this.inWater ? 0.62 : 1);
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
     // adelante = -Z rotado
     const wx = (mx * cos - my * sin) * speed;
     const wz = (-mx * sin - my * cos) * speed;
     const acc = (this.onGround ? ACCEL_GROUND : ACCEL_AIR) * dt;
-    this.vel.x += THREE.MathUtils.clamp(wx - this.vel.x, -acc, acc);
-    this.vel.z += THREE.MathUtils.clamp(wz - this.vel.z, -acc, acc);
-
-    if (this.alive && input.jump && this.onGround) {
-      this.vel.y = JUMP;
-      this.onGround = false;
-      this.onJump?.();
+    if (!this.grappling) { // con el gancho, la velocidad la impone la cuerda
+      this.vel.x += THREE.MathUtils.clamp(wx - this.vel.x, -acc, acc);
+      this.vel.z += THREE.MathUtils.clamp(wz - this.vel.z, -acc, acc);
+      if (this.alive && input.jump && this.onGround) {
+        this.vel.y = JUMP;
+        this.onGround = false;
+        this.onJump?.();
+      }
+      this.vel.y -= GRAVITY * dt;
     }
-    this.vel.y -= GRAVITY * dt;
     const fallSpeed = this.vel.y;
     const prevY = this.pos.y;
     const res = moveBody(this.level.boxes, this.pos, this.vel, dt, RADIUS, this.height, { grounded: this.onGround });

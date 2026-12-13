@@ -19,6 +19,7 @@ export class TouchControls {
       <button class="t-btn" id="t-sprint" aria-label="Correr"><span>»</span></button>
       <button class="t-btn" id="t-crouch" aria-label="Agacharse"><span>⌄</span></button>
       <button class="t-btn" id="t-switch" aria-label="Cambiar arma"><span>⇄</span></button>
+      <button class="t-btn hidden" id="t-grapple" aria-label="Gancho"><span>⤴</span></button>
       <button class="t-btn hidden" id="t-use" aria-label="Usar"><span>Usar</span></button>
       <button class="t-btn" id="t-pause" aria-label="Pausa"><span>❚❚</span></button>`;
     this.$ = id => root.querySelector('#' + id);
@@ -50,6 +51,7 @@ export class TouchControls {
     this.tap('t-jump', () => input.pressed.add('TouchJump'));
     this.tap('t-reload', () => input.pressed.add('TouchReload'));
     this.tap('t-switch', () => input.pressed.add('TouchSwitch'));
+    this.tap('t-grapple', () => input.pressed.add('TouchGrapple'));
     this.tap('t-sprint', () => {
       this.sprintToggle = !this.sprintToggle;
       this.$('t-sprint').classList.toggle('on', this.sprintToggle);
@@ -146,6 +148,8 @@ export class TouchControls {
       this.stickEl.style.left = this.stickEl.style.top = this.stickEl.style.bottom = '';
     } else if (this.look && e.pointerId === this.look.id) this.look = null;
   }
+
+  setGrapple(on) { this.$('t-grapple').classList.toggle('hidden', !on); }
 
   /** Estado contextual: botón "Usar" visible cerca de una válvula. */
   update(canUse) {

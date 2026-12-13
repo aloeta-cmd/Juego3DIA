@@ -50,6 +50,15 @@ Se eligen en el menú; al completar una se sugiere la siguiente.
 4. Derrota al **Coloso de Sal**: salta su onda de choque, esquiva sus rocas, rompe sus 3 ampollas y luego el núcleo.
 5. Escapa por el portón norte.
 
+### 3. Cavernas de Salmuera (subterránea y vertical)
+
+Nueva mecánica: **gancho de cristal** (clic derecho o G · botón ⤴ en móvil · RB en mando) para engancharte a los anclajes brillantes y subir a terrazas altas. El agua salada frena.
+
+1. Activa 3 cristales de eco repartidos por las terrazas (uno solo se alcanza con el gancho).
+2. Abre la compuerta de la terraza más alta para vaciar la caverna.
+3. Derrota a **la Geoda Madre**: emerge de una de tres pozas, solo es vulnerable abierta, barre la caverna con un rayo giratorio (salta si va bajo, agáchate si va alto) y bombardea con salmuera marcando el suelo.
+4. Sube con el gancho a la repisa de salida.
+
 Armas: **Fusil Ámbar** (automático), **Rociadora de Sal** (escopeta de corto alcance) y **Lanzacargas Cristalino** (cargas que estallan en área; se consigue al activar la segunda válvula). Cada una tiene su munición; los paquetes de munición rellenan todas.
 
 Enemigos (los Cristálidos): **Esquirla** (rápida, cuerpo a cuerpo), **Prisma** (flota y dispara salmuera), **Monolito** (lento, embiste), **Espejismo** (casi invisible, se teletransporta a tu espalda y dispara un rayo anunciado). Disparar al núcleo brillante hace daño doble.
