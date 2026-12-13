@@ -40,9 +40,15 @@ Automática según el dispositivo. Alta: sombras completas, bloom a media resolu
 
 Se detecta solo (pantalla táctil o primer toque): joystick izquierdo para moverse, arrastrar en la mitad derecha para apuntar, botones de disparo (mantener = automático), salto, recarga, sprint (o empujar el joystick a fondo) y Usar. Asistencia de apuntado suave, pantalla completa al tocar Jugar, aviso para girar a horizontal, calidad automática con resolución dinámica y ajustes (calidad, sensibilidad, volumen, FPS).
 
-## Misiones
+## Campaña
 
-Se eligen en el menú; al completar una se sugiere la siguiente.
+Cuatro misiones que se desbloquean en orden, con una breve historia (texto e ilustración dibujada por código) antes de cada una; se puede releer con el botón **Historia**. Al terminar la última hay epílogo y créditos.
+
+## Oleadas infinitas
+
+Modo aparte, siempre disponible: oleadas cada vez más duras en la salina, una de élite cada 5 y un Coloso de Sal cada 10. Se guarda la mejor oleada por dificultad.
+
+## Misiones
 
 ### 1. Operación Salmuera (la salina al atardecer)
 
@@ -67,6 +73,12 @@ Nueva mecánica: **gancho de cristal** (clic derecho o G · botón ⤴ en móvil
 2. Abre la compuerta de la terraza más alta para vaciar la caverna.
 3. Derrota a **la Geoda Madre**: emerge de una de tres pozas, solo es vulnerable abierta, barre la caverna con un rayo giratorio (salta si va bajo, agáchate si va alto) y bombardea con salmuera marcando el suelo.
 4. Sube con el gancho a la repisa de salida.
+
+### 4. El Corazón Primordial (final)
+
+1. Rompe los 4 sellos que alimentan a la Soberana de Sal.
+2. Derrota a **la Soberana de Sal** en tres fases: espiral de proyectiles; rayos giratorios dobles (saltar/agacharse) con Espejismos; y ondas de choque con ráfagas dirigidas. Solo es vulnerable cuando desciende y expone su corazón.
+3. ¡Escapa del derrumbe en 45 s con el gancho!
 
 Armas: **Fusil Ámbar** (automático), **Rociadora de Sal** (escopeta de corto alcance) y **Lanzacargas Cristalino** (cargas que estallan en área; se consigue al activar la segunda válvula). Cada una tiene su munición; los paquetes de munición rellenan todas.
 

@@ -227,3 +227,24 @@ body.hc #crosshair i:nth-child(3), body.hc #crosshair i:nth-child(4) { width: 10
 #overlay #shop button.on { border-color: #9fe8ff; background: rgba(159,232,255,.2); }
 #shop .shop-sub { font-size: 11px; letter-spacing: .15em; text-transform: uppercase; opacity: .65; margin: 12px 0 6px; }
 #overlay .panel { max-height: 100vh; overflow-y: auto; scrollbar-width: thin; }
+
+#missions button.mission.locked { opacity: .45; cursor: not-allowed; }
+#missions button.mission.mode { border-style: dashed; }
+#story { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: rgba(8,4,12,.94); padding: 16px; }
+#story.in .story-box { animation: storyIn .8s ease-out; }
+@keyframes storyIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.story-box { max-width: 760px; width: 100%; text-align: center; max-height: 100vh; overflow-y: auto; }
+#story-art { width: 100%; height: auto; border-radius: 12px; box-shadow: 0 10px 40px #000a; }
+#story-title { font-size: clamp(22px, 4vw, 34px); margin: 16px 0 8px; color: #ffe2cc; letter-spacing: .04em; }
+#story-text p { margin: 8px auto; max-width: 620px; line-height: 1.55; opacity: .9; }
+#story button, #credits button { font: inherit; font-weight: 800; font-size: 18px; letter-spacing: .08em; padding: 12px 36px; border-radius: 999px;
+  border: 2px solid #f2b48a; background: rgba(242,180,138,.12); color: #fff3ea; cursor: pointer; margin-top: 16px; }
+#credits { position: fixed; inset: 0; z-index: 31; background: #07030b; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 24px; }
+#credits-roll { position: absolute; left: 0; right: 0; top: 100%; text-align: center; }
+#credits.roll #credits-roll { animation: roll 22s linear forwards; }
+@keyframes roll { to { transform: translateY(calc(-100% - 100vh)); } }
+#credits .cr { margin: 0 0 42px; } #credits .cr b { display: block; font-size: 22px; color: #ffcf8a; } #credits .cr span { opacity: .8; }
+#credits .cr:first-child b { font-size: 64px; letter-spacing: .25em; background: linear-gradient(180deg, #fff6ee, #f2b48a 60%, #c4607a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+#credits button { position: relative; z-index: 2; }
+@media (max-height: 460px) { #story-art { max-height: 38vh; width: auto; max-width: 100%; } #story-text p { font-size: 14px; margin: 4px auto; } #story-title { margin: 8px 0 4px; } }
+#credits button { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: calc(16px + env(safe-area-inset-right)); margin: 0; font-size: 14px; padding: 8px 18px; }

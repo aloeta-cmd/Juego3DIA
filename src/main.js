@@ -15,6 +15,10 @@ import { StormMission } from './mission2.js';
 import { buildCavernas } from './cavernas.js';
 import { CavernMission } from './mission3.js';
 import { Grapple } from './grapple.js';
+import { buildNucleo } from './nucleo.js';
+import { CoreMission } from './mission4.js';
+import { WavesMission } from './waves.js';
+import { STORY, CREDITS, drawArt } from './story.js';
 import { loadMeta, saveMeta, hasPerk, renderShop, SHARD_REWARD } from './meta.js';
 import { Hud } from './hud.js';
 import { setupPWA } from './pwa.js';
@@ -117,6 +121,8 @@ export const MISSIONS = [
   { id: 'salina', name: 'Operación Salmuera', where: 'La salina al atardecer', build: buildSalina, Mission },
   { id: 'refineria', name: 'Tormenta en la Refinería', where: 'La refinería, de noche y en plena tormenta de sal', build: buildRefineria, Mission: StormMission },
   { id: 'cavernas', name: 'Cavernas de Salmuera', where: 'Bajo la salina: terrazas, agua salada y el gancho de cristal', build: buildCavernas, Mission: CavernMission },
+  { id: 'nucleo', name: 'El Corazón Primordial', where: 'La cámara de cristal vivo. Final de la campaña', build: buildNucleo, Mission: CoreMission },
+  { id: 'oleadas', name: 'Oleadas infinitas', where: 'La salina sin fin: ¿hasta qué oleada llegas?', build: buildSalina, Mission: WavesMission, mode: 'waves' },
 ];
 
 const game = {
@@ -473,18 +479,31 @@ function renderMissions() {
   const show = game.state === 'menu' || game.state === 'dead' || game.state === 'won';
   box.classList.toggle('hidden', !show);
   if (!show) return;
-  box.innerHTML = MISSIONS.map((m, i) => `<button class="mission${m.id === selectedMission ? ' sel' : ''}" data-id="${m.id}">
-    <b>${i + 1}. ${m.name}${progress[m.id]?.won ? ' <span class="done">✓</span>' : ''}</b><small>${m.where}</small>${recordText(m.id)}</button>`).join('');
+  box.innerHTML = MISSIONS.map((m, i) => {
+    const locked = !isUnlocked(m.id);
+    const num = m.mode === 'waves' ? '∞' : `${i + 1}.`;
+    return `<button class="mission${m.id === selectedMission ? ' sel' : ''}${locked ? ' locked' : ''}${m.mode ? ' mode' : ''}" data-id="${m.id}" ${locked ? 'aria-disabled="true"' : ''}>
+    <b>${locked ? '🔒' : num} ${m.name}${progress[m.id]?.won ? ' <span class="done">✓</span>' : ''}</b><small>${locked ? 'Completa la misión anterior para desbloquearla' : m.where}</small>${locked ? '' : recordText(m.id)}</button>`;
+  }).join('');
   box.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    if (!isUnlocked(b.dataset.id)) { sound.empty(); return; }
     selectedMission = b.dataset.id;
     if (game.state === 'menu') loadMission(selectedMission); // vista previa de la zona
     renderMissions();
   }));
 }
+// la campaña se desbloquea en orden; las oleadas siempre están abiertas
+const DEV_UNLOCK = new URLSearchParams(location.search).has('mision');
+function isUnlocked(id) {
+  const i = MISSIONS.findIndex(m => m.id === id);
+  const m = MISSIONS[i];
+  if (DEV_UNLOCK || m.mode || i === 0) return true;
+  return !!progress[MISSIONS[i - 1].id]?.won;
+}
 function recordText(id) {
   const r = progress[id]?.records;
   if (!r) return '';
-  const parts = Object.entries(r).map(([d, v]) => `${DIFFICULTIES[d].name}: ${v.best.toLocaleString('es')} pts${v.time ? ` · ${fmtTime(v.time)}` : ''}`);
+  const parts = Object.entries(r).map(([d, v]) => `${DIFFICULTIES[d].name}: ${v.best.toLocaleString('es')} pts${v.wave ? ` · oleada ${v.wave}` : ''}${v.time ? ` · ${fmtTime(v.time)}` : ''}`);
   return `<span class="rec">Récords — ${parts.join(' | ')}</span>`;
 }
 const fmtTime = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -516,8 +535,46 @@ renderDifficulty();
 renderShopButton();
 
 btnPlay.addEventListener('click', () => {
-  if (!game.started || game.state === 'dead' || game.state === 'won' || selectedMission !== game.missionId) newGame(selectedMission);
+  const fresh = !game.started || game.state === 'dead' || game.state === 'won' || selectedMission !== game.missionId;
+  const story = STORY[selectedMission];
+  if (fresh && story && !progress[selectedMission]?.storySeen && game.state !== 'paused') {
+    showStory(selectedMission, () => {
+      (progress[selectedMission] = progress[selectedMission] || {}).storySeen = true;
+      localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
+      newGame(selectedMission);
+      enterPlay();
+    });
+    return;
+  }
+  if (fresh) newGame(selectedMission);
   enterPlay();
+});
+
+// ---------- Pantallas de historia y créditos ----------
+function showStory(key, onDone, btnText = 'Continuar') {
+  const s = STORY[key];
+  const el = $('story');
+  drawArt($('story-art'), s.art);
+  $('story-title').textContent = s.title;
+  $('story-text').innerHTML = s.text.map(p => `<p>${p}</p>`).join('');
+  const btn = $('story-go');
+  btn.textContent = btnText;
+  el.classList.remove('hidden');
+  el.classList.remove('in'); void el.offsetWidth; el.classList.add('in');
+  btn.onclick = () => { el.classList.add('hidden'); onDone?.(); };
+  game.storyOpen = true;
+  btn.focus();
+}
+function showCredits() {
+  const el = $('credits');
+  $('credits-roll').innerHTML = CREDITS.map(([a, b]) => `<div class="cr"><b>${a}</b>${b ? `<span>${b}</span>` : ''}</div>`).join('');
+  el.classList.remove('hidden');
+  el.classList.remove('roll'); void el.offsetWidth; el.classList.add('roll');
+  $('credits-close').onclick = () => el.classList.add('hidden');
+}
+$('btn-story').addEventListener('click', () => {
+  const key = MISSIONS.find(m => m.id === selectedMission)?.mode ? 'salina' : selectedMission;
+  showStory(key, null, 'Cerrar');
 });
 btnRestart.addEventListener('click', () => { newGame(); enterPlay(); });
 
@@ -553,13 +610,14 @@ function endGame(won) {
   const acc = s.shots ? Math.round((s.hits / s.shots) * 100) : 0;
   const t = Math.floor(s.time);
   const phaseName = game.mission.phaseName();
-  const rank = won ? (s.time < 420 && acc > 45 ? 'Rango: Cristal Puro' : s.time < 600 ? 'Rango: Salinero Veterano' : 'Rango: Superviviente') : `Caíste en la fase: ${phaseName}`;
+  const waves = game.mission.isWaves;
+  const rank = waves ? `Llegaste a la oleada ${game.mission.wave}` : won ? (s.time < 420 && acc > 45 ? 'Rango: Cristal Puro' : s.time < 600 ? 'Rango: Salinero Veterano' : 'Rango: Superviviente') : `Caíste en la fase: ${phaseName}`;
   const best = JSON.parse(localStorage.getItem(BEST_KEY) || 'null');
   const isBest = !best || s.score > best.score;
   if (isBest) localStorage.setItem(BEST_KEY, JSON.stringify({ score: s.score, won, time: t }));
   setOverlay({
     cls: won ? 'win' : 'lose',
-    title: won ? 'EXTRAÍDO' : 'DISUELTO',
+    title: waves ? 'FIN DE LA RACHA' : won ? (game.missionId === 'nucleo' ? 'VICTORIA' : 'EXTRAÍDO') : 'DISUELTO',
     sub: won ? game.mission.winText : 'La sal reclama otra silueta.',
     play: won ? 'Jugar otra vez' : 'Reintentar',
     restart: false,
@@ -577,12 +635,15 @@ function endGame(won) {
   const rec = pm.records[game.diffId] || { best: 0 };
   if (s.score > rec.best) rec.best = s.score;
   if (won && (!rec.time || s.time < rec.time)) rec.time = Math.floor(s.time);
+  if (waves) rec.wave = Math.max(rec.wave || 0, game.mission.wave);
   pm.records[game.diffId] = rec;
   if (won) pm.won = true;
   localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
   if (won) {
     const i = MISSIONS.findIndex(m => m.id === game.missionId);
-    if (MISSIONS[i + 1]) { selectedMission = MISSIONS[i + 1].id; btnPlay.textContent = 'Siguiente misión'; }
+    if (MISSIONS[i + 1] && !MISSIONS[i + 1].mode) { selectedMission = MISSIONS[i + 1].id; btnPlay.textContent = 'Siguiente misión'; }
+    // final de la campaña: epílogo y créditos
+    if (game.missionId === 'nucleo') setTimeout(() => showStory('epilogo', showCredits, 'Ver créditos'), 1200);
   }
   renderMissions();
   renderDifficulty();
@@ -601,7 +662,9 @@ function frame(time) {
   const dt = Math.min(timer.getDelta(), 0.05);
   input.pollGamepad(dt);
   if (input.pressed.has('PadStart') || (game.state !== 'playing' && input.pressed.has('PadA'))) {
-    if (game.state === 'playing') pause();
+    if (!$('story').classList.contains('hidden')) $('story-go').click();
+    else if (!$('credits').classList.contains('hidden')) $('credits-close').click();
+    else if (game.state === 'playing') pause();
     else if (!overlay.classList.contains('hidden')) btnPlay.click();
   }
   if (game.state === 'playing' && game.stats) {
