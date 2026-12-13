@@ -3,6 +3,7 @@ import * as THREE from 'three';
 
 const $ = id => document.getElementById(id);
 const _p = new THREE.Vector3();
+const WKEYS = { rifle: '1', shotgun: '2', launcher: '3' };
 
 export class Hud {
   constructor() {
@@ -18,6 +19,8 @@ export class Hud {
     this.bannerT = 0;
     this.vig = 0;
     this.markerEls = [];
+    this.wName = document.getElementById('weapon-name');
+    this.wSlots = document.getElementById('weapon-slots');
     this.dirEls = [];
   }
 
@@ -28,6 +31,10 @@ export class Hud {
     this.cache[key] = value;
     if (prop === 'text') el.textContent = value;
     else if (prop === 'width') el.style.width = value;
+  }
+
+  weaponChanged(w) {
+    this.wName.classList.remove('pop'); void this.wName.offsetWidth; this.wName.classList.add('pop');
   }
 
   hitmarker(kill, crit) {
@@ -82,8 +89,12 @@ export class Hud {
     // munición
     this.set('mag', el.mag, 'text', weapon.reloading ? '··' : String(weapon.ammo));
     this.set('res', el.res, 'text', String(weapon.reserve));
-    el.ammo.classList.toggle('low', weapon.ammo <= 6);
-    el.reload.classList.toggle('hidden', weapon.reloading || weapon.ammo > 6 || weapon.reserve === 0);
+    this.set('wname', this.wName, 'text', weapon.cur.name);
+    const slots = weapon.owned.map(id => id === weapon.cur.id ? `[${WKEYS[id]}]` : WKEYS[id]).join(' ');
+    this.set('wslots', this.wSlots, 'text', slots);
+    const low = weapon.ammo <= Math.max(1, Math.floor(weapon.magSize * 0.25));
+    el.ammo.classList.toggle('low', low);
+    el.reload.classList.toggle('hidden', weapon.reloading || !low || weapon.reserve === 0);
     // salud
     const hp = Math.ceil(player.health);
     this.set('hp', el.hpNum, 'text', String(hp));

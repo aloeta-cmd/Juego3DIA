@@ -55,6 +55,7 @@ export class Effects {
       this.tracers.push(m);
     }
     this.tracerIdx = 0;
+    this.initBlasts();
   }
 
   /** Lluvia de esquirlas en un punto. */
@@ -101,6 +102,30 @@ export class Effects {
     t.material.opacity = 0.9;
   }
 
+  /** Onda expansiva: esfera aditiva que crece y se desvanece, con un destello de luz. */
+  explosion(at, radius) {
+    this.initBlasts();
+    const b = this.blasts.find(m => m.life <= 0) || this.blasts[0];
+    b.position.copy(at); b.life = 0.45; b.radius = radius; b.visible = true;
+    this.blastLight.position.copy(at); this.blastLight.intensity = 40;
+  }
+
+  // La luz se crea al inicio (intensidad 0) para no recompilar shaders en la primera explosión.
+  initBlasts() {
+    if (!this.blasts) {
+      this.blasts = [];
+      const geo = new THREE.IcosahedronGeometry(1, 2);
+      for (let i = 0; i < 4; i++) {
+        const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xbff0ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+        m.visible = false; m.life = 0;
+        this.scene.add(m);
+        this.blasts.push(m);
+      }
+      this.blastLight = new THREE.PointLight(0x9fe8ff, 0, 18, 2);
+      this.scene.add(this.blastLight);
+    }
+  }
+
   clearDecals() {
     for (let i = 0; i < this.maxDecals; i++) this.decals.setMatrixAt(i, ZERO);
     this.decals.instanceMatrix.needsUpdate = true;
@@ -127,6 +152,17 @@ export class Effects {
     if (any || this._hadShards) this.shards.instanceMatrix.needsUpdate = true;
     this._hadShards = any;
 
+    if (this.blasts) {
+      for (const b of this.blasts) {
+        if (b.life <= 0) continue;
+        b.life -= dt;
+        const p = 1 - b.life / 0.45;
+        b.scale.setScalar(0.3 + p * b.radius);
+        b.material.opacity = (1 - p) * 0.6;
+        if (b.life <= 0) b.visible = false;
+      }
+      this.blastLight.intensity *= Math.exp(-dt * 12);
+    }
     for (const t of this.tracers) {
       if (!t.visible) continue;
       t.life -= dt;

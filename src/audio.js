@@ -75,6 +75,38 @@ export class Sound {
     this._tone(0.06, { type: 'square', freq: 900 + Math.random() * 80, freqEnd: 300, gain: 0.06 });
   }
 
+  shotgun() {
+    if (!this.ctx) return;
+    this._noise(0.35, { type: 'lowpass', freq: 3800, freqEnd: 300, gain: 0.8 });
+    this._noise(0.08, { type: 'highpass', freq: 2500, gain: 0.3 });
+    this._tone(0.22, { type: 'sine', freq: 110, freqEnd: 35, gain: 0.9 });
+    setTimeout(() => this.ctx && (this._noise(0.05, { freq: 1400, q: 4, gain: 0.25 }), this._tone(0.04, { type: 'square', freq: 400, freqEnd: 250, gain: 0.08 })), 380);
+  }
+
+  launch() {
+    if (!this.ctx) return;
+    this._tone(0.25, { type: 'sine', freq: 180, freqEnd: 60, gain: 0.7 });
+    this._noise(0.3, { type: 'bandpass', freq: 900, freqEnd: 2600, q: 1.5, gain: 0.3 });
+    this._tone(0.3, { type: 'triangle', freq: 1200, freqEnd: 2400, gain: 0.06 });
+  }
+
+  explosion(vol = 1) {
+    if (!this.ctx) return;
+    this._noise(0.9, { type: 'lowpass', freq: 2400, freqEnd: 120, gain: 0.9 * vol, attack: 0.004 });
+    this._tone(0.6, { type: 'sine', freq: 90, freqEnd: 28, gain: 1 * vol });
+    for (let i = 0; i < 5; i++) this._tone(0.4, { type: 'triangle', freq: 2200 + i * 500 + Math.random() * 300, freqEnd: 900, gain: 0.05 * vol, delay: 0.05 + i * 0.03 });
+  }
+
+  weaponSwitch() {
+    if (!this.ctx) return;
+    this._noise(0.05, { freq: 2600, q: 5, gain: 0.2 });
+    this._tone(0.05, { type: 'square', freq: 600, freqEnd: 900, gain: 0.06, delay: 0.08 });
+  }
+
+  beamCharge(pan = 0, vol = 1) { if (!this.ctx) return; this._tone(0.8, { type: 'sawtooth', freq: 300, freqEnd: 1400, gain: 0.08 * vol, pan }); }
+  beam(pan = 0, vol = 1) { if (!this.ctx) return; this._tone(0.25, { type: 'square', freq: 1800, freqEnd: 500, gain: 0.12 * vol, pan }); this._noise(0.2, { type: 'highpass', freq: 3000, gain: 0.15 * vol, pan }); }
+  blink(pan = 0, vol = 1) { if (!this.ctx) return; this._tone(0.18, { type: 'sine', freq: 2400, freqEnd: 600, gain: 0.1 * vol, pan }); this._tone(0.18, { type: 'sine', freq: 600, freqEnd: 2400, gain: 0.06 * vol, pan, delay: 0.05 }); }
+
   empty() { if (!this.ctx) return; this._tone(0.04, { type: 'square', freq: 1800, freqEnd: 900, gain: 0.1 }); }
 
   reload() {

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 const KINDS = {
   ammo: { color: 0xffa040, emissive: 0xff8a20, amount: 30 },
   health: { color: 0xff7fa8, emissive: 0xff3f7f, amount: 30 },
+  launcher: { color: 0xc8f4ff, emissive: 0x40c8ff, amount: 0 },
 };
 
 export class Pickups {
@@ -13,6 +14,7 @@ export class Pickups {
     this.geo = {
       ammo: new THREE.BoxGeometry(0.3, 0.42, 0.3),
       health: new THREE.OctahedronGeometry(0.28, 0),
+      launcher: new THREE.OctahedronGeometry(0.4, 0).scale(1, 1.8, 1),
     };
     this.mats = {};
     for (const k in KINDS) this.mats[k] = new THREE.MeshStandardMaterial({ color: KINDS[k].color, emissive: KINDS[k].emissive, emissiveIntensity: 1.2, flatShading: true });
@@ -54,14 +56,17 @@ export class Pickups {
         if (it.kind === 'health' && P.health < P.maxHealth) {
           P.health = Math.min(P.maxHealth, P.health + KINDS.health.amount);
           take = true;
-        } else if (it.kind === 'ammo' && game.weapon.reserve < 240) {
-          game.weapon.reserve = Math.min(240, game.weapon.reserve + KINDS.ammo.amount);
+        } else if (it.kind === 'ammo' && game.weapon.addAmmoPack(1)) {
+          take = true;
+        } else if (it.kind === 'launcher') {
+          game.weapon.give('launcher');
+          game.hud.banner('Lanzacargas Cristalino', 'Cargas que estallan en área · tecla 3', 3);
           take = true;
         }
       }
       if (take) {
         game.sound.pickup();
-        game.hud.toast(it.kind === 'health' ? '+30 salud' : '+30 munición', it.kind);
+        if (it.kind !== 'launcher') game.hud.toast(it.kind === 'health' ? '+30 salud' : '+ munición', it.kind);
       }
       if (take || it.life <= 0) {
         this.scene.remove(it.group);

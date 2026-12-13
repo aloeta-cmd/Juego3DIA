@@ -37,6 +37,8 @@ export class Input {
     });
     addEventListener('mouseup', e => { if (e.button === 0) this.mouseFire = false; });
     addEventListener('contextmenu', e => e.preventDefault());
+    this.wheel = 0;
+    addEventListener('wheel', e => { if (this.locked) this.wheel += Math.sign(e.deltaY); }, { passive: true });
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === this.canvas;
       if (!this.locked) { this.mouseFire = false; this.keys.clear(); }
@@ -74,5 +76,5 @@ export class Input {
     return [x, y];
   }
 
-  endFrame() { this.pressed.clear(); }
+  endFrame() { this.pressed.clear(); this.wheel = 0; }
 }

@@ -13,7 +13,7 @@ npm run preview    # sirve dist/ en http://localhost:4173/Juego3DIA/
 
 ## Controles
 
-WASD moverse · Ratón apuntar · Clic disparar · Espacio saltar · Shift correr · R recargar · C agacharse · E usar · Esc pausa
+WASD moverse · Ratón apuntar · Clic disparar · Espacio saltar · Shift correr · R recargar · 1-3, rueda o Q cambiar de arma · C agacharse · E usar · Esc pausa
 
 ## Móvil
 
@@ -26,7 +26,9 @@ Se detecta solo (pantalla táctil o primer toque): joystick izquierdo para mover
 3. Destruye el Corazón de Salmuera: primero sus 4 cristales escudo, luego el núcleo.
 4. Llega a la extracción del sur.
 
-Enemigos (los Cristálidos): **Esquirla** (rápida, cuerpo a cuerpo), **Prisma** (flota y dispara salmuera), **Monolito** (lento, embiste). Disparar al núcleo brillante hace daño doble.
+Armas: **Fusil Ámbar** (automático), **Rociadora de Sal** (escopeta de corto alcance) y **Lanzacargas Cristalino** (cargas que estallan en área; se consigue al activar la segunda válvula). Cada una tiene su munición; los paquetes de munición rellenan todas.
+
+Enemigos (los Cristálidos): **Esquirla** (rápida, cuerpo a cuerpo), **Prisma** (flota y dispara salmuera), **Monolito** (lento, embiste), **Espejismo** (casi invisible, se teletransporta a tu espalda y dispara un rayo anunciado). Disparar al núcleo brillante hace daño doble.
 
 ## Versión
 

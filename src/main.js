@@ -222,7 +222,7 @@ function setTouchMode(on) {
   $('reload-hint').textContent = on ? 'Recargar ↻' : 'R · Recargar';
   $('help').textContent = on
     ? 'Joystick izquierdo moverse · Arrastra a la derecha para apuntar · ◎ disparar'
-    : 'WASD moverse · Ratón apuntar · Clic disparar · Espacio saltar · Shift correr · R recargar · C agacharse · E usar · Esc pausa';
+    : 'WASD moverse · Ratón apuntar · Clic disparar · Espacio saltar · Shift correr · R recargar · 1-3/rueda/Q armas · C agacharse · E usar · Esc pausa';
   checkOrientation();
 }
 setTouchMode(isTouchDevice());

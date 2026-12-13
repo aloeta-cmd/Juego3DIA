@@ -22,6 +22,13 @@ export const TYPES = {
     body: 0xb9c7d6, core: 0xffb020, coreY: 1.85, coreZ: -0.45, coreR: 0.28,
     hitMin: 0, hitMax: 2.8, charge: 26, slam: 16, drop: 0.85,
   },
+  // Espejismo: cristal casi transparente que se teletransporta a tu espalda
+  // y dispara un rayo anunciado (se puede esquivar).
+  espejismo: {
+    hp: 50, speed: 5.5, radius: 0.45, height: 1.8, eyeY: 1.3, score: 220,
+    body: 0xe8e0ff, core: 0x9f7fff, coreY: 1.3, coreZ: 0, coreR: 0.2,
+    hitMin: 0.3, hitMax: 1.9, beam: 16, drop: 0.45,
+  },
 };
 
 // ---------- Modelos ----------
@@ -83,6 +90,15 @@ function buildModels() {
     }
     MODELS.monolito = { body: mergeGeometries(parts), core: new THREE.OctahedronGeometry(0.28, 0) };
   }
+  // Espejismo: láminas de cristal cruzadas que flotan
+  {
+    const parts = [
+      colored(T(new THREE.OctahedronGeometry(0.5, 0), { y: 1.3, sx: 0.12, sy: 1.6 }), 0xe8e0ff),
+      colored(T(new THREE.OctahedronGeometry(0.5, 0), { y: 1.3, sz: 0.12, sy: 1.6, ry: 0.3 }), 0xd8f0ff),
+      colored(T(new THREE.OctahedronGeometry(0.3, 0), { y: 0.55, sy: 1.4, sx: 0.5 }), 0xf0d8ff),
+    ];
+    MODELS.espejismo = { body: mergeGeometries(parts), core: new THREE.OctahedronGeometry(0.2, 0) };
+  }
 }
 
 const _v = new THREE.Vector3();
@@ -99,6 +115,13 @@ export class Enemy {
     this.game = game;
     const m = MODELS[kind];
     this.bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.3, metalness: 0.15, emissive: 0x000000 });
+    if (kind === 'espejismo') {
+      Object.assign(this.bodyMat, { transparent: true, opacity: 0.45, depthWrite: false, roughness: 0.05, metalness: 0.6 });
+      this.beamMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1, 5, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2),
+        new THREE.MeshBasicMaterial({ color: 0xc0a0ff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
+      this.beamMesh.visible = false;
+      this.blinkT = 2 + Math.random() * 2;
+    }
     this.coreMat = new THREE.MeshStandardMaterial({ color: this.cfg.core, emissive: this.cfg.core, emissiveIntensity: 1.5, flatShading: true });
     this.group = new THREE.Group();
     this.group.rotation.order = 'YXZ';
@@ -168,14 +191,14 @@ export class Enemy {
   }
 
   /** Recibe daño. Devuelve true si muere. */
-  damage(amount, point, dir) {
+  damage(amount, point, dir, noCrit = false) {
     if (!this.alive) return false;
     // impacto crítico en el núcleo: distancia del núcleo a la línea del disparo
     this.coreWorld(_v);
     _v.sub(point);
     const along = _v.dot(dir);
     const perp = Math.sqrt(Math.max(0, _v.lengthSq() - along * along));
-    this.lastCrit = perp < this.cfg.coreR * 1.9;
+    this.lastCrit = !noCrit && perp < this.cfg.coreR * 1.9;
     let dmg = amount * (this.lastCrit ? 2 : 1);
     if (this.act === 'stun') dmg *= 1.5;
     this.hp -= dmg;
@@ -216,6 +239,7 @@ export class Enemy {
 
   die() {
     this.alive = false;
+    if (this.beamMesh) this.beamMesh.visible = false;
     this.dying = 0.22;
     const g = this.game;
     g.effects.burst(this.center, _v.set(0, 1, 0), this.kind === 'monolito' ? 40 : 24, this.cfg.body, 6, 1.1, this.kind === 'monolito' ? 2 : 1.4);
@@ -293,7 +317,7 @@ export class Enemy {
       const s = Math.max(0.01, this.dying / 0.22);
       this.model.scale.setScalar(s);
       this.model.position.y += dt * 2;
-      if (this.dying <= 0) { g.scene.remove(this.group); this.bodyMat.dispose(); this.coreMat.dispose(); this.removed = true; }
+      if (this.dying <= 0) { if (this.beamMesh) g.scene.remove(this.beamMesh); g.scene.remove(this.group); this.bodyMat.dispose(); this.coreMat.dispose(); this.removed = true; }
       return;
     }
     if (this.spawnT > 0) {
@@ -339,6 +363,7 @@ export class Enemy {
       if (this.cfg.flying) this.vel.y = (Math.max(3.4, P.pos.y + 2.4) - this.pos.y) * 2.5;
       this.coreMat.emissiveIntensity = 0.8;
     }
+    else if (this.kind === 'espejismo') this.updateEspejismo(dt, dist, dist3, dx, dz);
     else if (this.cfg.flying) this.updatePrisma(dt, dist, dist3, dx, dz);
     else if (this.kind === 'monolito') this.updateMonolito(dt, dist, dist3, dx, dz);
     else this.updateEsquirla(dt, dist, dist3, dx, dz);
@@ -417,6 +442,107 @@ export class Enemy {
     m.rotation.x = this.act === 'lunge' ? -0.5 : -Math.min(0.25, sp * 0.03);
     m.rotation.z = Math.sin(this.t * 14) * 0.06 * Math.min(1, sp / 4);
     this.coreMat.emissiveIntensity = 1.4 + Math.sin(this.t * 6) * 0.4;
+  }
+
+  // ---------- Espejismo ----------
+  updateEspejismo(dt, dist, dist3, dx, dz) {
+    const g = this.game, P = g.player;
+    const m = this.model;
+    m.position.y = 0.15 + Math.sin(this.t * 2) * 0.12;
+    m.rotation.y += dt * 0.8;
+    this.bodyMat.opacity = 0.3 + Math.sin(this.t * 3) * 0.1 + this.flash * 0.4;
+    if (this.state === 'patrol') { this.patrol(dt, 0.5); return; }
+
+    if (this.act === 'beam') {
+      // anuncio: línea fina hacia el punto fijado; luego descarga
+      this.actT -= dt;
+      this.vel.x *= 0.8; this.vel.z *= 0.8;
+      const from = this.coreWorld(new THREE.Vector3());
+      this.showBeam(from, this.aimPoint, this.actT > 0 ? 0.25 + (1 - this.actT / 0.85) * 0.35 : 1);
+      this.coreMat.emissiveIntensity = 2 + (1 - this.actT / 0.85) * 6;
+      if (this.actT <= 0) {
+        this.act = 'beamFire'; this.actT = 0.12;
+        g.sound.beam(...this.panVol());
+        // ¿el jugador sigue en la línea?
+        const dir = this.aimPoint.clone().sub(from);
+        const len = dir.length(); dir.normalize();
+        const wall = raycastWorld(g.level.boxes, from, dir, len + 30, {});
+        const reach = wall ? wall.dist : len + 30;
+        const pc = P.pos.clone(); pc.y += P.height * 0.6;
+        const t = THREE.MathUtils.clamp(pc.clone().sub(from).dot(dir), 0, reach);
+        const closest = from.clone().addScaledVector(dir, t);
+        if (P.alive && closest.distanceTo(pc) < 0.55) P.damage(this.cfg.beam * this.dmgScale, this.pos);
+        const end = from.clone().addScaledVector(dir, reach);
+        this.beamEnd = end;
+        if (wall) g.effects.burst(end, wall.normal, 6, 0xc0a0ff, 3, 0.4, 0.7);
+      }
+      return;
+    }
+    if (this.act === 'beamFire') {
+      this.actT -= dt;
+      this.showBeam(this.coreWorld(new THREE.Vector3()), this.beamEnd, 2.5);
+      if (this.actT <= 0) { this.act = null; this.beamMesh.visible = false; this.cd = 1.2 + Math.random(); }
+      return;
+    }
+
+    this.blinkT -= dt;
+    if (this.blinkT <= 0 && P.alive && dist < 40) {
+      this.blinkT = 4.5 + Math.random() * 2.5;
+      if (this.blink()) {
+        // tras aparecer, apunta enseguida
+        this.act = 'beam'; this.actT = 0.85;
+        this.aimPoint = g.camera.position.clone().add(new THREE.Vector3(P.vel.x, 0, P.vel.z).multiplyScalar(0.2));
+        this.aimPoint.y -= 0.3;
+        g.sound.beamCharge(...this.panVol());
+        return;
+      }
+    }
+    // entre saltos, se acerca con cautela y dispara si te ve
+    this.pathDir(_dir);
+    const keep = dist < 9 ? -0.6 : 1;
+    this.steer(_dir.x * keep, _dir.z * keep, this.cfg.speed, dt, 10);
+    this.faceTo(P.pos.x, P.pos.z, dt, 6);
+    if (this.sees && dist < 28 && this.cd <= 0 && P.alive) {
+      this.act = 'beam'; this.actT = 0.85;
+      this.aimPoint = g.camera.position.clone(); this.aimPoint.y -= 0.3;
+      g.sound.beamCharge(...this.panVol());
+    }
+  }
+
+  /** Teletransporte a un punto a la espalda o al costado del jugador, con línea de visión. */
+  blink() {
+    const g = this.game, P = g.player;
+    for (let i = 0; i < 10; i++) {
+      const a = P.yaw + Math.PI + (Math.random() - 0.5) * 2.4; // detrás, ±70°
+      const r = 7 + Math.random() * 7;
+      const p = new THREE.Vector3(P.pos.x - Math.sin(a) * r, 0, P.pos.z - Math.cos(a) * r);
+      if (Math.abs(p.x) > 46 || Math.abs(p.z) > 46) continue;
+      if (g.nav.costAt(p) >= 1e9) continue;
+      let blocked = false;
+      for (const b of g.level.boxes) {
+        if (p.x + 0.5 > b.min.x && p.x - 0.5 < b.max.x && p.z + 0.5 > b.min.z && p.z - 0.5 < b.max.z && b.max.y > 0.3 && b.min.y < 2) { blocked = true; break; }
+      }
+      if (blocked) continue;
+      _eye.set(p.x, 1.3, p.z);
+      if (!lineOfSight(g.level.boxes, _eye, g.camera.position)) continue;
+      g.effects.burst(this.center.clone(), _v.set(0, 1, 0), 10, 0xd8c8ff, 4, 0.5, 0.9);
+      this.pos.copy(p);
+      this.vel.set(0, 0, 0);
+      g.effects.burst(this.center.clone(), _v.set(0, 1, 0), 10, 0xd8c8ff, 4, 0.5, 0.9);
+      g.sound.blink(...this.panVol());
+      return true;
+    }
+    return false;
+  }
+
+  showBeam(from, to, width) {
+    const b = this.beamMesh;
+    if (!b.parent) this.game.scene.add(b);
+    b.visible = true;
+    b.position.copy(from);
+    b.lookAt(to);
+    b.scale.set(width, width, from.distanceTo(to));
+    b.material.color.set(width > 2 ? 0xffffff : 0xc0a0ff);
   }
 
   // ---------- Prisma ----------

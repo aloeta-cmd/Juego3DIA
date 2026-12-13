@@ -20,9 +20,9 @@ const USE_TIME = 1.4;
 // Parámetros del director por fase
 const PHASES = {
   valves: { maxAlive: [5, 7, 9], interval: 4.5, mix: { esquirla: 0.7, prisma: 0.3, monolito: 0 } },
-  defend: { maxAlive: [10], interval: 2.3, mix: { esquirla: 0.55, prisma: 0.25, monolito: 0.2 } },
-  boss: { maxAlive: [4], interval: 6, mix: { esquirla: 0.5, prisma: 0.4, monolito: 0.1 } },
-  extract: { maxAlive: [10], interval: 2.2, mix: { esquirla: 0.6, prisma: 0.2, monolito: 0.2 } },
+  defend: { maxAlive: [10], interval: 2.3, mix: { esquirla: 0.45, prisma: 0.22, monolito: 0.18, espejismo: 0.15 } },
+  boss: { maxAlive: [4], interval: 6, mix: { esquirla: 0.45, prisma: 0.3, monolito: 0.1, espejismo: 0.15 } },
+  extract: { maxAlive: [10], interval: 2.2, mix: { esquirla: 0.5, prisma: 0.15, monolito: 0.2, espejismo: 0.15 } },
 };
 
 export class Mission {
@@ -165,8 +165,8 @@ export class Mission {
         this.zoneRing.visible = false;
         g.score(1000);
         g.sound.waveClear();
-        g.weapon.reserve = Math.min(240, g.weapon.reserve + 72);
-        g.hud.toast('Suministros: +72 munición', 'ammo', 2.5);
+        g.weapon.addAmmoPack(2.4);
+        g.hud.toast('Suministros: munición para todas las armas', 'ammo', 2.5);
         // cajas de munición y un botiquín alrededor de la piscina del jefe
         for (const [dx, dz, k] of [[-10, 8, 'ammo'], [10, 8, 'ammo'], [-10, -8, 'ammo'], [10, -8, 'ammo'], [0, 9, 'health']]) {
           g.pickups.spawn(k, new THREE.Vector3(BOSS_POS.x + dx, 0, BOSS_POS.z + dz), { fixed: true });
@@ -203,6 +203,11 @@ export class Mission {
     g.hud.toast(`${v.name} activada`, 'good', 2);
     // la actividad atrae a los Cristálidos cercanos
     for (const e of g.enemies) if (e.alive && e.pos.distanceTo(v.pos) < 30) e.alert();
+    if (this.valvesDone === 2 && !g.weapon.state.launcher.owned) {
+      // recompensa: el Lanzacargas aparece junto a la válvula
+      g.pickups.spawn('launcher', new THREE.Vector3(v.pos.x, v.pos.y, v.pos.z + (v.face ? 1.2 : -1.2)), { fixed: true });
+      g.hud.toast('¡Arma nueva junto a la válvula!', 'good', 3);
+    }
     if (this.valvesDone === 3) {
       this.phase = 'defend';
       this.announce();
@@ -230,6 +235,7 @@ export class Mission {
     let r = Math.random(), kind = 'esquirla';
     for (const k in ph.mix) { r -= ph.mix[k]; if (r <= 0) { kind = k; break; } }
     if (this.phase === 'valves' && this.valvesDone >= 1 && Math.random() < 0.12) kind = 'monolito';
+    else if (this.phase === 'valves' && this.valvesDone >= 2 && Math.random() < 0.15) kind = 'espejismo';
     const p = this.pickSpawn();
     if (p) g.spawnEnemy(kind, p, { hunt: true });
   }

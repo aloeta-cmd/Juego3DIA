@@ -172,3 +172,9 @@ body.touch.portrait #rotate { display: flex; }
   #banner { top: 18%; } #banner-title { font-size: 22px; } #banner-sub { font-size: 13px; }
 }
 #t-crouch { left: calc(176px + var(--safe-l)); bottom: calc(86px + var(--safe-b)); width: 52px; height: 52px; font-size: 26px; }
+#ammo { text-align: right; }
+#weapon-name { font-size: 13px; font-weight: 700; letter-spacing: .08em; opacity: .85; }
+#weapon-name.pop { animation: wpop .5s; }
+@keyframes wpop { 0% { transform: scale(1.4); color: #ffcf8a; } 100% { transform: none; } }
+#weapon-slots { font-size: 12px; opacity: .6; letter-spacing: .2em; font-variant-numeric: tabular-nums; }
+#t-switch { right: calc(150px + var(--safe-r)); bottom: calc(196px + var(--safe-b)); width: 52px; height: 52px; font-size: 22px; }
