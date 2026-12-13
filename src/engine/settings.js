@@ -1,4 +1,5 @@
 // Ajustes persistentes y presets de calidad.
+import { PROGRESSION } from '../content/index.js';
 const KEY = 'salinar.settings';
 
 export const PRESETS = {
@@ -35,13 +36,13 @@ const DEFAULTS = {
   contrastCrosshair: false,
   damageNumbers: true,
   lang: '',
+  vMusic: 0.6,
+  vSfx: 1,
+  vUi: 0.6,
+  coachDone: false,
 };
 
-export const DIFFICULTIES = {
-  facil: { name: 'Fácil', dmg: 0.6, count: 0.75, hp: 0.8, regen: 60, score: 0.75 },
-  normal: { name: 'Normal', dmg: 1, count: 1, hp: 1, regen: 40, score: 1 },
-  dificil: { name: 'Difícil', dmg: 1.4, count: 1.25, hp: 1.25, regen: 0, score: 1.5 },
-};
+export const DIFFICULTIES = PROGRESSION.difficulties; // en src/content/progression.json
 
 export function loadSettings() {
   try {

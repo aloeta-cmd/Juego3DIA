@@ -1,63 +1,10 @@
 // Historia breve de la campaña: textos e ilustraciones dibujadas por código.
 import { mulberry32 } from './builder.js';
+import { STORY_DATA } from '../content/index.js';
 
-export const STORY = {
-  salina: {
-    title: 'I. La salina despierta',
-    text: [
-      'Durante siglos, la salina de Arenal Rosa solo dio sal: blanca, quieta, obediente.',
-      'Hasta la noche en que las pilas de cristal empezaron a moverse. Ahora caminan, flotan y vigilan. Los llamamos Cristálidos.',
-      'Las bombas están paradas y el agua sube. Si la salmuera se desborda, el valle entero se cristalizará. Alguien tiene que volver a encenderlas.',
-    ],
-    art: 'sunset',
-  },
-  refineria: {
-    title: 'II. Tormenta en la refinería',
-    text: [
-      'Con las bombas en marcha, los Cristálidos se retiraron hacia el norte, hacia la vieja refinería.',
-      'Allí estalló una tormenta de sal que no aparece en ningún radar. Entre relámpagos se distingue una silueta enorme, hecha de bloques.',
-      'El faro de la torre puede partir la tormenta. Necesita energía: las celdas siguen dentro, en algún lugar.',
-    ],
-    art: 'storm',
-  },
-  cavernas: {
-    title: 'III. Bajo la sal',
-    text: [
-      'Cuando el faro barrió la tormenta, su luz reveló algo: grietas que respiran bajo la refinería.',
-      'Las cavernas de salmuera laten como un eco. Algo grande canta ahí abajo y los Cristálidos responden.',
-      'Lleva el gancho de cristal. Las paredes son altas y el agua no perdona.',
-    ],
-    art: 'cave',
-  },
-  nucleo: {
-    title: 'IV. El Corazón Primordial',
-    text: [
-      'La Geoda era solo una guardiana. Su silencio abrió el último pasaje: una cámara de cristal vivo en lo más hondo de la salina.',
-      'En el centro flota la Soberana de Sal, la que despertó a todos los demás.',
-      'Rompe sus sellos. Rompe su corazón. Y después, corre: la caverna no sobrevivirá sin ella.',
-    ],
-    art: 'core',
-  },
-  epilogo: {
-    title: 'Epílogo',
-    text: [
-      'Al amanecer, las pilas de sal vuelven a ser solo sal.',
-      'Las bombas zumban, el faro gira y bajo tierra el cristal duerme otra vez.',
-      'Nadie en el valle sabrá lo cerca que estuvo. Tú sí.',
-    ],
-    art: 'dawn',
-  },
-};
+export const STORY = STORY_DATA.scenes; // textos en src/content/story.json
 
-export const CREDITS = [
-  ['SALINAR', ''],
-  ['Diseño, código, arte y sonido', 'Generados por código con three.js y Web Audio'],
-  ['Motor 3D', 'three.js (licencia MIT)'],
-  ['PWA', 'vite-plugin-pwa y Workbox (licencia MIT)'],
-  ['Herramientas', 'Vite'],
-  ['Desarrollo', 'Claude (Anthropic) con la dirección del equipo de Juego3DIA'],
-  ['Gracias por jugar', '♦'],
-];
+export const CREDITS = STORY_DATA.credits;
 
 /** Dibuja la ilustración de una escena en un canvas 2D. */
 export function drawArt(canvas, kind) {

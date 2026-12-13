@@ -51,3 +51,15 @@ describe('validador de esquemas', () => {
     expect(validate(2, { range: [0, 1] })).not.toEqual([]);
   });
 });
+
+describe('el motor no duplica contenido', () => {
+  it('usa las definiciones de src/content', async () => {
+    const c = await import('../../src/content/index.js');
+    expect((await import('../../src/engine/enemies.js')).TYPES).toBe(c.ENEMIES);
+    expect((await import('../../src/engine/weapon.js')).WEAPONS).toBe(c.WEAPON_DEFS);
+    expect((await import('../../src/engine/settings.js')).DIFFICULTIES).toBe(c.PROGRESSION.difficulties);
+    expect((await import('../../src/engine/story.js')).STORY).toBe(c.STORY_DATA.scenes);
+    expect((await import('../../src/engine/i18n.js')).EN_DICT).toBe(c.I18N_EN);
+    expect((await import('../../src/engine/meta.js')).PERKS).toBe(c.PROGRESSION.perks);
+  });
+});

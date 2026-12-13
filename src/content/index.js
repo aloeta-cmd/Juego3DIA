@@ -8,6 +8,7 @@ import progressionJSON from './progression.json';
 import achievementsJSON from './achievements.json';
 import storyJSON from './story.json';
 import enJSON from './i18n/en.json';
+import tipsJSON from './tips.json';
 import { validateContent } from './schema.js';
 
 export const RAW = {
@@ -19,6 +20,7 @@ export const RAW = {
   achievements: achievementsJSON,
   story: storyJSON,
   i18n: enJSON,
+  tips: tipsJSON,
 };
 
 if (import.meta.env?.DEV) {
@@ -37,3 +39,4 @@ export const PROGRESSION = progressionJSON;
 export const ACHIEVEMENT_DEFS = achievementsJSON;
 export const STORY_DATA = storyJSON;
 export const I18N_EN = enJSON;
+export const TIPS = tipsJSON;

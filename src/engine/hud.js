@@ -180,6 +180,18 @@ export class Hud {
     const low = weapon.ammo <= Math.max(1, Math.floor(weapon.magSize * 0.25));
     el.ammo.classList.toggle('low', low);
     el.reload.classList.toggle('hidden', weapon.reloading || !low || weapon.reserve === 0);
+    // mira: se abre con la dispersión real del arma
+    const w = weapon.cur;
+    if (w && !w.projectile) {
+      const moving = Math.min(1, player.speed / 6);
+      const sp = (w.spread + moving * w.moveSpread + (player.onGround ? 0 : 0.03) + weapon.bloom) * (player.crouching ? 0.6 : 1);
+      const px = Math.min(40, sp * 520).toFixed(1);
+      if (this.cache.spread !== px) {
+        this.cache.spread = px;
+        this.crossEl ??= document.getElementById('crosshair');
+        this.crossEl.style.setProperty('--spread', px + 'px');
+      }
+    }
     // salud
     const hp = Math.ceil(player.health);
     this.set('hp', el.hpNum, 'text', String(hp));

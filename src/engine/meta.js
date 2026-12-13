@@ -67,6 +67,7 @@ export function renderShop(root, meta, onChange) {
   }).join('');
   root.innerHTML = `
     <div class="shop-head"><span>TALLER</span><span class="bank">◆ ${meta.shards} esquirlas</span></div>
+    ${meta.shards === 0 && !meta.perksOwned.length ? '<p class="empty">Aún no tienes esquirlas. Las ganas con cada baja y al completar misiones.</p>' : ''}
     <div class="wtabs">${wTabs}</div>
     <div class="ups">${ups}</div>
     <div class="shop-sub">Ventajas (equipa hasta ${MAX_PERKS})</div>

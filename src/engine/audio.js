@@ -1,9 +1,18 @@
 // Sonido sintetizado con WebAudio (sin archivos de audio).
+// Mezcla por buses:  efectos ─┐
+//                    música ──┼─ (atenuación) ─┐
+//                    interfaz ┤                ├─ máster → filtro (pausa) → compresor → salida
+//                    ambiente ┘────────────────┘
+// La música se compone en capas (pad, bajo, arpegio, percusión) cuya mezcla
+// sigue a la intensidad del combate con fundidos suaves.
+const smooth = (a, b, x) => Math.min(1, Math.max(0, (x - a) / (b - a)));
+
 export class Sound {
   constructor() {
     this.ctx = null;
     this.volume = 0.7;
     this.musicOn = true;
+    this.levels = { music: 0.6, sfx: 1, ui: 0.6 };
   }
 
   init() {
@@ -14,18 +23,39 @@ export class Sound {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     this.ctx = new AC();
-    this.master = this.ctx.createGain();
+    const c = this.ctx;
+    this.master = c.createGain();
     this.master.gain.value = this.volume;
+    // filtro para amortiguar todo en la pausa
+    this.muffle = c.createBiquadFilter();
+    this.muffle.type = 'lowpass';
+    this.muffle.frequency.value = 20000;
     // compresor suave para que los disparos no saturen
-    const comp = this.ctx.createDynamicsCompressor();
+    const comp = c.createDynamicsCompressor();
     comp.threshold.value = -14;
     comp.ratio.value = 4;
-    this.master.connect(comp).connect(this.ctx.destination);
-    this.sfx = this.ctx.createGain();
-    this.sfx.connect(this.master);
-    this.musicBus = this.ctx.createGain();
-    this.musicBus.gain.value = 0.22;
-    this.musicBus.connect(this.master);
+    this.master.connect(this.muffle).connect(comp).connect(c.destination);
+    const bus = v => {
+      const g = c.createGain();
+      g.gain.value = v;
+      g.connect(this.master);
+      return g;
+    };
+    this.sfx = bus(this.levels.sfx);
+    this.uiBus = bus(this.levels.ui * 0.5);
+    this.ambBus = bus(0.8);
+    // música: capas → bus de música → atenuación (ducking) → máster
+    this.duckNode = bus(1);
+    this.musicBus = c.createGain();
+    this.musicBus.gain.value = this.musicOn ? 0.37 * this.levels.music : 0;
+    this.musicBus.connect(this.duckNode);
+    this.layers = {};
+    for (const k of ['pad', 'bass', 'arp', 'drums']) {
+      const g = c.createGain();
+      g.gain.value = k === 'pad' ? 1 : 0;
+      g.connect(this.musicBus);
+      this.layers[k] = g;
+    }
     // búfer de ruido reutilizable
     const len = this.ctx.sampleRate * 1.5;
     this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
@@ -36,6 +66,58 @@ export class Sound {
   setVolume(v) {
     this.volume = v;
     if (this.master) this.master.gain.value = v;
+  }
+
+  /** Volúmenes por bus (0..1): música, efectos e interfaz. */
+  setLevels(l) {
+    Object.assign(this.levels, l);
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.sfx.gain.setTargetAtTime(this.levels.sfx, t, 0.05);
+    this.uiBus.gain.setTargetAtTime(this.levels.ui * 0.5, t, 0.05);
+    this.musicBus.gain.setTargetAtTime(this.musicOn ? 0.37 * this.levels.music : 0, t, 0.1);
+  }
+
+  /** Baja la música un momento para dejar sitio a un sonido fuerte. */
+  duck(depth = 0.45, hold = 0.6) {
+    if (!this.ctx) return;
+    const g = this.duckNode.gain,
+      t = this.ctx.currentTime;
+    g.cancelScheduledValues(t);
+    g.setTargetAtTime(1 - depth, t, 0.03);
+    g.setTargetAtTime(1, t + hold, 0.5);
+  }
+
+  /** Sonido amortiguado (pausa, menús sobre la partida). */
+  setMuffled(on) {
+    if (!this.ctx) return;
+    this.muffle.frequency.setTargetAtTime(on ? 650 : 20000, this.ctx.currentTime, on ? 0.08 : 0.2);
+  }
+
+  // ---------- Interfaz ----------
+  uiHover() {
+    if (this.ctx) this._tone(0.05, { type: 'sine', freq: 1500, freqEnd: 1800, gain: 0.05, dest: this.uiBus });
+  }
+  uiClick() {
+    if (!this.ctx) return;
+    this._tone(0.07, { type: 'triangle', freq: 880, freqEnd: 1320, gain: 0.12, dest: this.uiBus });
+    this._noise(0.03, { type: 'highpass', freq: 4000, gain: 0.05, dest: this.uiBus });
+  }
+  uiBack() {
+    if (this.ctx) this._tone(0.08, { type: 'triangle', freq: 990, freqEnd: 660, gain: 0.1, dest: this.uiBus });
+  }
+
+  /** Frases musicales cortas para momentos clave. */
+  stinger(kind) {
+    if (!this.ctx) return;
+    const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+    const seq = { objective: [62, 69, 74], boss: [38, 41, 37], victory: [62, 66, 69, 74, 78], defeat: [57, 53, 50, 45] }[kind] || [62];
+    const step = kind === 'boss' ? 0.28 : kind === 'defeat' ? 0.22 : 0.11;
+    seq.forEach((n, i) => {
+      const type = kind === 'boss' ? 'sawtooth' : 'triangle';
+      this._tone(kind === 'boss' ? 0.9 : 0.5, { type, freq: mtof(n), gain: kind === 'boss' ? 0.16 : 0.11, delay: i * step, dest: this.musicBus });
+    });
+    if (kind === 'boss') this._noise(1.2, { type: 'lowpass', freq: 300, gain: 0.3, dest: this.musicBus });
   }
 
   get t() {
@@ -117,6 +199,7 @@ export class Sound {
 
   explosion(vol = 1) {
     if (!this.ctx) return;
+    this.duck(0.5 * vol, 0.5);
     this._noise(0.9, { type: 'lowpass', freq: 2400, freqEnd: 120, gain: 0.9 * vol, attack: 0.004 });
     this._tone(0.6, { type: 'sine', freq: 90, freqEnd: 28, gain: 1 * vol });
     for (let i = 0; i < 5; i++)
@@ -263,7 +346,7 @@ export class Sound {
     lfo.connect(lfoG).connect(f.frequency);
     const g = c.createGain();
     g.gain.value = 0.05;
-    src.connect(f).connect(g).connect(this.master);
+    src.connect(f).connect(g).connect(this.ambBus);
     src.start();
     lfo.start();
     this.wind = g;
@@ -293,6 +376,11 @@ export class Sound {
         this.step16 = (this.step16 + 1) % 256;
       }
       this.intensity += (this.targetIntensity - this.intensity) * 0.05;
+      // mezcla de capas según la intensidad (fundidos suaves)
+      const I = this.intensity,
+        t = this.ctx.currentTime;
+      const mix = { pad: 1 - smooth(0.85, 1, I) * 0.3, bass: smooth(0.2, 0.45, I), arp: smooth(0.45, 0.7, I), drums: smooth(0.68, 0.88, I) };
+      for (const k in mix) this.layers[k].gain.setTargetAtTime(mix[k], t, 0.6);
     };
     this.musicTimer = setInterval(tick, 50);
   }
@@ -303,7 +391,7 @@ export class Sound {
 
   setMusic(on) {
     this.musicOn = on;
-    if (this.musicBus) this.musicBus.gain.value = on ? 0.22 : 0;
+    this.setLevels({});
   }
 
   scheduleStep(s, t, spb) {
@@ -311,7 +399,7 @@ export class Sound {
     const bar = Math.floor(s / 16) % 4;
     const ch = this.chords[bar];
     const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
-    const bus = this.musicBus;
+    const L = this.layers;
     // pad al inicio de cada compás
     if (s % 16 === 0) {
       for (const n of ch) {
@@ -329,24 +417,24 @@ export class Sound {
           g.gain.setValueAtTime(0.0001, t);
           g.gain.linearRampToValueAtTime(0.035, t + dur * 0.3);
           g.gain.linearRampToValueAtTime(0.0001, t + dur * 1.05);
-          o.connect(f).connect(g).connect(bus);
+          o.connect(f).connect(g).connect(L.pad);
           o.start(t);
           o.stop(t + dur * 1.1);
         }
       }
     }
     // bajo pulsante
-    if (I > 0.35 && s % 4 === 0) this.note(mtof(ch[0] - 12), t, spb * 3, I > 0.8 ? 0.22 : 0.14, 'triangle', bus);
+    if (I > 0.15 && s % 4 === 0) this.note(mtof(ch[0] - 12), t, spb * 3, I > 0.8 ? 0.22 : 0.16, 'triangle', L.bass);
     // arpegio
-    if (I > 0.55 && s % 2 === 0) {
+    if (I > 0.4 && s % 2 === 0) {
       const n = ch[this.arp[(s / 2) % 8]] + 12;
-      this.note(mtof(n), t, spb * 1.6, 0.045, 'square', bus, 1800);
+      this.note(mtof(n), t, spb * 1.6, 0.045, 'square', L.arp, 1800);
     }
     // percusión en tensión alta
-    if (I > 0.8) {
-      if (s % 8 === 0) this.kick(t, bus);
-      if (s % 4 === 2) this.hat(t, bus, 0.05);
-      if (s % 16 === 12) this.hat(t, bus, 0.09, 0.12);
+    if (I > 0.62) {
+      if (s % 8 === 0) this.kick(t, L.drums);
+      if (s % 4 === 2) this.hat(t, L.drums, 0.05);
+      if (s % 16 === 12) this.hat(t, L.drums, 0.09, 0.12);
     }
   }
 

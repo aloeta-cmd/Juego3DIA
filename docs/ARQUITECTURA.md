@@ -25,6 +25,7 @@ src/
 │   ├── enemies.json, weapons.json, missions.json, directors.json,
 │   ├── progression.json, achievements.json, story.json
 │   └── i18n/en.json
+├── ui/theme.css         Dirección de arte: variables de diseño, menú, HUD, carga
 └── missions/            Código propio de cada misión, cargado bajo demanda
     ├── index.js         Registro (import.meta.glob → un fragmento por misión)
     └── <id>/
@@ -68,6 +69,9 @@ Añade su definición en `content/weapons.json` (tecla libre, cargador, cadencia
 3. Añade las traducciones a `content/i18n/en.json` (la prueba de contenido avisa si faltan).
 4. No hay que tocar `main.js`: el registro la descubre y Vite crea su fragmento.
 
+### Consejos de carga
+Añade frases a `content/tips.json` (y su traducción en `content/i18n/en.json`; la prueba de contenido lo comprueba).
+
 ### Textos y traducciones
 
 El juego se escribe en español; `i18n.js` traduce al inglés en los puntos de salida con `content/i18n/en.json` (textos fijos) y patrones (textos con números).
@@ -82,6 +86,13 @@ El juego se escribe en español; `i18n.js` traduce al inglés en los puntos de s
 | `npm run budget`                        | Presupuesto de bundle gzip (JS inicial ≤ 215 KB, total ≤ 270 KB, misión ≤ 12 KB, CSS ≤ 10 KB) |
 
 La CI (`.github/workflows/ci.yml`) ejecuta todo en cada PR; el despliegue (`deploy.yml`) repite lint, pruebas y presupuesto antes de publicar.
+
+## Interfaz y audio
+
+- `src/ui/theme.css` define la paleta, la tipografía y el movimiento (`--ease`, `--t-*`); los componentes usan esas variables.
+- El estado del juego se refleja en `body[data-state]` (`menu`, `playing`, `paused`, `dead`, `won`) para que el CSS adapte el menú.
+- `engine/audio.js` mezcla por buses (música con atenuación, efectos, interfaz y ambiente). La música se compone en capas cuya mezcla sigue a `setIntensity()`; `main.js` calcula la intensidad con la fase de la misión, los enemigos cercanos, el daño reciente y el jefe.
+- `engine/coach.js` contiene los pasos de la guía de primera partida (texto por dispositivo y condición de avance).
 
 ## Rendimiento
 

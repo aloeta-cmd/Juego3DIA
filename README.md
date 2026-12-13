@@ -33,6 +33,10 @@ Todo se guarda en el navegador.
 
 17 logros (bajas, críticos, misiones, dificultad, precisión, contrarreloj, oleadas, gancho, Taller y jefes) con su pantalla de progreso y estadísticas totales (bajas por tipo, precisión, tiempo jugado, partidas, caídas, mejor oleada). En la pausa, **Modo foto**: cámara libre sin HUD (WASD/stick, ratón o arrastrar, E/Q subir y bajar, Shift rápido, H oculta la ayuda; Esc, Start o ❚❚ para salir).
 
+## Sonido
+
+Mezcla por buses con volúmenes propios en Ajustes (general, música, efectos e interfaz). La música es adaptativa: sus capas se suman según la intensidad del combate.
+
 ## Idioma y controles
 
 Español o inglés (automático según el navegador; se cambia en Ajustes → Idioma). La pantalla **Controles** del menú muestra de forma visual el teclado y ratón, el mando y los controles táctiles.

@@ -2,6 +2,23 @@
 
 Todas las versiones de Salinar. Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versionado semántico.
 
+## [1.4.0] — 2026-12-13 · Premium
+
+### Añadido
+
+- Dirección de arte con variables de diseño (paleta, tipografía, radios, sombras y ritmos de animación) en `src/ui/theme.css` e iconografía SVG propia.
+- Menú en dos columnas sobre la escena 3D: cámara cinematográfica, cristal protagonista, tarjetas de misión con ilustración, entrada escalonada y microanimaciones.
+- Pantalla de arranque, pantalla de carga por misión (ilustración, progreso por etapas, compilación de sombreadores y consejos), fundidos entre pantallas, «clic para empezar» si el navegador no concede el ratón y pantalla de error si no hay WebGL o falla la carga (con reintento).
+- HUD rediseñado: tarjetas translúcidas, iconos, vida segmentada, mira que se abre con la dispersión real y avisos más legibles.
+- Guía de primera partida adaptada a teclado, táctil o mando (repetible desde Ajustes).
+- Mezcla de audio por buses (música, efectos, interfaz y ambiente) con volumen propio, sonido amortiguado en pausa, atenuación de la música en explosiones, frases musicales en objetivos, jefe, victoria y derrota, y sonidos de interfaz.
+- Música adaptativa: capas (pad, bajo, arpegio y percusión) que se mezclan según la intensidad real del combate.
+- Estados vacíos en el Taller y en Logros; consejos de carga como contenido (`src/content/tips.json`).
+
+### Corregido
+
+- Las dificultades y la historia se seguían definiendo en el código; ahora salen de `progression.json` y `story.json` (con prueba que lo vigila).
+
 ## [1.3.0] — 2026-12-13 · Escalable
 
 ### Añadido

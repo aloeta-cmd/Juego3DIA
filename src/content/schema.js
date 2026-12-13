@@ -170,6 +170,7 @@ export const SCHEMAS = {
     },
   },
   i18n: { record: 'string' },
+  tips: { array: 'string', min: 3 },
 };
 
 /** Valida todo el contenido; devuelve la lista de errores (vacía si es correcto). */
@@ -191,6 +192,7 @@ export function validateContent(c) {
     }
   }
   for (const k in c.progression.shardReward) if (!c.enemies[k]) errors.push(`progression.shardReward: enemigo desconocido «${k}»`);
+  for (const t of c.tips) if (!c.i18n[t]) errors.push(`tips: falta la traducción de «${t.slice(0, 40)}…»`);
   const keys = c.weapons.map(w => w.key);
   if (new Set(keys).size !== keys.length) errors.push('weapons: teclas repetidas');
   return errors;

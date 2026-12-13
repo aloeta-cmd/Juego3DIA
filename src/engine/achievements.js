@@ -160,5 +160,6 @@ export function renderAchievements(root, ach) {
       <div><b>${fmt(s.deaths)}</b><span>caídas</span></div><div><b>${fmt(s.bestWave)}</b><span>mejor oleada</span></div>
     </div>
     <p class="kinds">${kinds} · Críticos: ${fmt(s.crits)} · Ganchos: ${fmt(s.grapples)}</p>
+    ${ach.count === 0 ? '<p class="empty">Aún no tienes logros. Juega tu primera misión para empezar a desbloquearlos.</p>' : ''}
     <div class="achs">${list}</div>`;
 }

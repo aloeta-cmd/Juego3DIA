@@ -1,102 +1,176 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="es">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#2a1d33" />
-  <meta name="description" content="Salinar: shooter en primera persona en una salina abandonada." />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Salinar</title>
-  <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
-</head>
-<body>
-  <div id="app"></div>
-  <div id="hud" class="hidden">
-    <div id="vignette"></div>
-    <div id="dmg-dirs"></div>
-    <div id="markers"></div>
-    <div id="crosshair"><i></i><i></i><i></i><i></i></div>
-    <div id="hitmarker"></div>
-    <div id="objective">
-      <div class="label">OBJETIVO</div>
-      <div id="obj-title"></div>
-      <div id="obj-detail"></div>
-      <div class="bar"><i id="obj-bar"></i></div>
-    </div>
-    <div id="score-box"><span id="score">0</span><small>PUNTOS</small><div id="timer">0:00</div><div id="shards">◆ 0</div></div>
-    <div id="boss-bar" class="hidden"><div class="name" id="boss-name">CORAZÓN DE SALMUERA</div><div class="bar"><i id="boss-hp"></i></div></div>
-    <div id="banner"><div id="banner-title"></div><div id="banner-sub"></div></div>
-    <div id="toasts"></div>
-    <div id="use-prompt" class="hidden"><span id="use-key">E</span> Mantén para activar<div class="bar"><i id="use-bar"></i></div></div>
-    <div id="health"><div class="icon">✚</div><div class="bar"><i id="hp-bar"></i></div><span id="hp-num">100</span></div>
-    <div id="ammo"><div id="weapon-name">Fusil Ámbar</div><span id="ammo-mag">24</span><small>/<span id="ammo-res">96</span></small><div id="weapon-slots">[1] 2</div></div>
-    <div id="reload-hint" class="hidden">R · Recargar</div>
-    <div id="touch-ui"></div>
-  </div>
-  <div id="overlay">
-    <div class="panel">
-      <h1 id="overlay-title">SALINAR</h1>
-      <p class="sub" id="overlay-sub">La salina despertó. Los Cristálidos no quieren visitas.</p>
-      <div id="results" class="hidden"></div>
-      <div id="missions"></div>
-      <div id="difficulty"><span>Dificultad</span><button data-d="facil">Fácil</button><button data-d="normal">Normal</button><button data-d="dificil">Difícil</button></div>
-      <div class="buttons">
-        <button id="btn-play">Jugar</button>
-        <button id="btn-restart" class="secondary hidden">Reiniciar</button>
-        <button id="btn-shop" class="secondary">Taller</button>
-        <button id="btn-story" class="secondary">Historia</button>
-        <button id="btn-ach" class="secondary">Logros</button>
-        <button id="btn-controls" class="secondary">Controles</button>
-        <button id="btn-photo" class="secondary hidden">Modo foto</button>
-        <button id="btn-settings" class="secondary">Ajustes</button>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#140f19" />
+    <meta name="description" content="Salinar: shooter en primera persona en una salina abandonada." />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>Salinar</title>
+    <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <style>
+      /* Pantalla de arranque: visible antes de que cargue el JS */
+      #boot { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+        background: radial-gradient(ellipse at 50% 60%, #3a2240, #140f19 70%); color: #f3e9e2; font: 600 13px/1.4 system-ui, sans-serif; letter-spacing: .3em; transition: opacity .6s; }
+      #boot .gem { width: 54px; height: 54px; animation: boot 1.6s ease-in-out infinite; filter: drop-shadow(0 0 18px #ff9a6a88); }
+      @keyframes boot { 50% { transform: translateY(-8px) rotate(6deg); opacity: .7; } }
+      body.ready #boot { opacity: 0; pointer-events: none; }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <linearGradient id="g-crystal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe6cf" /><stop offset=".55" stop-color="#f2a47a" /><stop offset="1" stop-color="#c4607a" /></linearGradient>
+        <symbol id="i-gem" viewBox="0 0 24 24"><path d="M12 2 19 9 12 22 5 9Z" fill="currentColor" /><path d="M12 2 12 22 5 9Z" fill="#fff" opacity=".25" /></symbol>
+        <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor" /></symbol>
+        <symbol id="i-restart" viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z" fill="currentColor" /></symbol>
+        <symbol id="i-shop" viewBox="0 0 24 24"><path d="M6 3h12l3 6-9 12L3 9zm2.3 2L6 9h12l-2.3-4z" fill="currentColor" /></symbol>
+        <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 4h6a3 3 0 0 1 2 1 3 3 0 0 1 2-1h6v15h-6a2 2 0 0 0-2 1 2 2 0 0 0-2-1H4zm2 2v11h4l1 .3V7a1 1 0 0 0-1-1zm12 0h-4a1 1 0 0 0-1 1v10.3l1-.3h4z" fill="currentColor" /></symbol>
+        <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7 3h10v2h3v3a4 4 0 0 1-4 4 5 5 0 0 1-3 3v2h3v3H8v-3h3v-2a5 5 0 0 1-3-3 4 4 0 0 1-4-4V5h3zm-1 4v1a2 2 0 0 0 1 1.7zm12 0v2.7A2 2 0 0 0 18 8z" fill="currentColor" /></symbol>
+        <symbol id="i-pad" viewBox="0 0 24 24"><path d="M7 7h10a5 5 0 0 1 4.8 6.4l-1 3.4a2.5 2.5 0 0 1-4.3.8L15 16H9l-1.5 1.6a2.5 2.5 0 0 1-4.3-.8l-1-3.4A5 5 0 0 1 7 7zm0 3v1.5H5.5v1.5H7v1.5h1.5V13H10v-1.5H8.5V10zm9.5.5a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm-2 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2z" fill="currentColor" /></symbol>
+        <symbol id="i-camera" viewBox="0 0 24 24"><path d="M9 4h6l1.5 2H20a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3.5zm3 4a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zm0 2a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z" fill="currentColor" /></symbol>
+        <symbol id="i-gear" viewBox="0 0 24 24"><path d="M10.3 2h3.4l.5 2.6 1.6.9 2.5-.9 1.7 3-2 1.7v1.8l2 1.7-1.7 3-2.5-.9-1.6.9-.5 2.6h-3.4l-.5-2.6-1.6-.9-2.5.9-1.7-3 2-1.7v-1.8l-2-1.7 1.7-3 2.5.9 1.6-.9zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" fill="currentColor" /></symbol>
+        <symbol id="i-heart" viewBox="0 0 24 24"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z" fill="currentColor" /></symbol>
+        <symbol id="i-ammo" viewBox="0 0 24 24"><path d="M9 3h6l1 4v14H8V7zm1 5v11h4V8z" fill="currentColor" /></symbol>
+        <symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zm0 2a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm1 2v5l3.5 2-1 1.7L11 13V7z" fill="currentColor" /></symbol>
+        <symbol id="i-target" viewBox="0 0 24 24"><path d="M11 2h2v3.1A7 7 0 0 1 18.9 11H22v2h-3.1A7 7 0 0 1 13 18.9V22h-2v-3.1A7 7 0 0 1 5.1 13H2v-2h3.1A7 7 0 0 1 11 5.1zm1 5a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0 3a2 2 0 1 1 0 4 2 2 0 0 1 0-4z" fill="currentColor" /></symbol>
+      </defs>
+    </svg>
+
+    <div id="boot"><svg class="gem" viewBox="0 0 24 24"><use href="#i-gem" style="color: #f2a47a" /></svg>SALINAR</div>
+    <div id="app"></div>
+
+    <div id="hud" class="hidden">
+      <div id="vignette"></div>
+      <div id="dmg-dirs"></div>
+      <div id="markers"></div>
+      <div id="crosshair"><i></i><i></i><i></i><i></i></div>
+      <div id="hitmarker"></div>
+      <div id="objective" class="hud-card">
+        <div class="label"><svg class="ic"><use href="#i-target" /></svg><span>OBJETIVO</span></div>
+        <div id="obj-title"></div>
+        <div id="obj-detail"></div>
+        <div class="bar"><i id="obj-bar"></i></div>
       </div>
-      <div id="shop" class="hidden"></div>
-      <div id="ach" class="hidden"></div>
-      <div id="controls" class="hidden"></div>
-      <div id="settings" class="hidden">
-        <label>Idioma <select id="set-lang"><option value="es">Español</option><option value="en">English</option></select></label>
-        <label>Calidad <select id="set-quality"><option value="auto">Automática</option><option value="baja">Baja</option><option value="media">Media</option><option value="alta">Alta</option></select></label>
-        <label>Sensibilidad ratón <input type="range" id="set-sens" min="0.2" max="3" step="0.05" /></label>
-        <label>Sensibilidad táctil <input type="range" id="set-touch" min="0.3" max="3" step="0.05" /></label>
-        <label>Sensibilidad mando <input type="range" id="set-pad" min="0.3" max="3" step="0.05" /></label>
-        <label>Campo de visión (FOV) <input type="range" id="set-fov" min="60" max="105" step="1" /></label>
-        <label>Asistencia de apuntado (táctil y mando) <input type="checkbox" id="set-assist" /></label>
-        <label>Invertir eje Y <input type="checkbox" id="set-invert" /></label>
-        <label>Volumen <input type="range" id="set-volume" min="0" max="1" step="0.05" /></label>
-        <label>Música <input type="checkbox" id="set-music" /></label>
-        <label>Números de daño <input type="checkbox" id="set-dmgnum" /></label>
-        <label>Mostrar FPS <input type="checkbox" id="set-fps" /></label>
-        <p class="group">Accesibilidad</p>
-        <label>Reducir movimiento (sin balanceo ni temblor) <input type="checkbox" id="set-motion" /></label>
-        <label>Mira de alto contraste <input type="checkbox" id="set-cross" /></label>
-        <label>Tamaño del HUD <input type="range" id="set-hud" min="0.8" max="1.4" step="0.05" /></label>
-        <p class="note" id="set-note"></p>
+      <div id="score-box" class="hud-card">
+        <span id="score">0</span><small>PUNTOS</small>
+        <div class="meta-row"><span class="chip"><svg class="ic"><use href="#i-clock" /></svg><span id="timer">0:00</span></span><span class="chip gem-chip" id="shards">◆ 0</span></div>
       </div>
-      <p class="help" id="help">WASD moverse · Ratón apuntar · Clic disparar · Espacio saltar · Shift correr · R recargar · 1-3/rueda/Q armas · C agacharse · E usar · Clic der./G gancho · Esc pausa</p>
-      <p id="lock-msg" class="warn"></p>
-      <p id="best" class="best"></p>
-      <p class="version"></p>
+      <div id="boss-bar" class="hidden"><div class="name" id="boss-name">CORAZÓN DE SALMUERA</div><div class="bar"><i id="boss-hp"></i></div></div>
+      <div id="banner"><div id="banner-title"></div><div id="banner-sub"></div></div>
+      <div id="toasts" aria-live="polite"></div>
+      <div id="coach" class="hidden" aria-live="polite"><span class="key" id="coach-key"></span><span id="coach-text"></span></div>
+      <div id="use-prompt" class="hidden"><span id="use-key">E</span> Mantén para activar<div class="bar"><i id="use-bar"></i></div></div>
+      <div id="health" class="hud-card">
+        <svg class="ic"><use href="#i-heart" /></svg>
+        <div class="bar"><i id="hp-bar"></i></div>
+        <span id="hp-num">100</span>
+      </div>
+      <div id="ammo" class="hud-card">
+        <div id="weapon-name">Fusil Ámbar</div>
+        <div class="ammo-row"><svg class="ic"><use href="#i-ammo" /></svg><span id="ammo-mag">24</span><small>/<span id="ammo-res">96</span></small></div>
+        <div id="weapon-slots">[1] 2</div>
+      </div>
+      <div id="reload-hint" class="hidden">R · Recargar</div>
+      <div id="touch-ui"></div>
     </div>
-  </div>
-  <div id="story" class="hidden">
-    <div class="story-box">
-      <canvas id="story-art" width="960" height="400"></canvas>
-      <h2 id="story-title"></h2>
-      <div id="story-text"></div>
-      <button id="story-go">Continuar</button>
+
+    <div id="overlay" role="dialog" aria-modal="true">
+      <div class="panel">
+        <div class="col-left">
+        <div class="brand">
+          <svg class="logo-gem" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 19 9 12 22 5 9Z" fill="url(#g-crystal)" /><path d="M12 2 12 22 5 9Z" fill="#fff" opacity=".22" /></svg>
+          <h1 id="overlay-title">SALINAR</h1>
+        </div>
+        <p class="sub" id="overlay-sub">La salina despertó. Los Cristálidos no quieren visitas.</p>
+        <div class="buttons">
+          <button id="btn-play" class="primary"><svg class="ic"><use href="#i-play" /></svg><span>Jugar</span></button>
+          <button id="btn-restart" class="secondary hidden"><svg class="ic"><use href="#i-restart" /></svg><span>Reiniciar</span></button>
+          <button id="btn-shop" class="secondary"><svg class="ic"><use href="#i-shop" /></svg><span>Taller</span></button>
+          <button id="btn-story" class="secondary"><svg class="ic"><use href="#i-book" /></svg><span>Historia</span></button>
+          <button id="btn-ach" class="secondary"><svg class="ic"><use href="#i-trophy" /></svg><span>Logros</span></button>
+          <button id="btn-controls" class="secondary"><svg class="ic"><use href="#i-pad" /></svg><span>Controles</span></button>
+          <button id="btn-photo" class="secondary hidden"><svg class="ic"><use href="#i-camera" /></svg><span>Modo foto</span></button>
+          <button id="btn-settings" class="secondary"><svg class="ic"><use href="#i-gear" /></svg><span>Ajustes</span></button>
+        </div>
+        <p class="help" id="help">WASD moverse · Ratón apuntar · Clic disparar · Espacio saltar · Shift correr · R recargar · 1-3/rueda/Q armas · C agacharse · E usar · Clic der./G gancho · Esc pausa</p>
+        <p id="lock-msg" class="warn"></p>
+        <p id="best" class="best"></p>
+        <p class="version"></p>
+        </div>
+        <div class="col-right">
+        <div id="results" class="hidden"></div>
+        <div id="missions"></div>
+        <div id="difficulty"><span>Dificultad</span><button data-d="facil">Fácil</button><button data-d="normal">Normal</button><button data-d="dificil">Difícil</button></div>
+        <div id="shop" class="sheet hidden"></div>
+        <div id="ach" class="sheet hidden"></div>
+        <div id="controls" class="sheet hidden"></div>
+        <div id="settings" class="sheet hidden">
+          <div class="shop-head"><span>AJUSTES</span></div>
+          <p class="group">General</p>
+          <label>Idioma <select id="set-lang"><option value="es">Español</option><option value="en">English</option></select></label>
+          <label>Calidad <select id="set-quality"><option value="auto">Automática</option><option value="baja">Baja</option><option value="media">Media</option><option value="alta">Alta</option></select></label>
+          <label>Mostrar FPS <input type="checkbox" id="set-fps" /></label>
+          <label>Repetir la guía de primera partida <input type="checkbox" id="set-coach" /></label>
+          <p class="group">Sonido</p>
+          <label>Volumen general <input type="range" id="set-volume" min="0" max="1" step="0.05" /></label>
+          <label>Música <input type="checkbox" id="set-music" /></label>
+          <label>Volumen de música <input type="range" id="set-vmusic" min="0" max="1" step="0.05" /></label>
+          <label>Volumen de efectos <input type="range" id="set-vsfx" min="0" max="1" step="0.05" /></label>
+          <label>Volumen de interfaz <input type="range" id="set-vui" min="0" max="1" step="0.05" /></label>
+          <p class="group">Control</p>
+          <label>Sensibilidad ratón <input type="range" id="set-sens" min="0.2" max="3" step="0.05" /></label>
+          <label>Sensibilidad táctil <input type="range" id="set-touch" min="0.3" max="3" step="0.05" /></label>
+          <label>Sensibilidad mando <input type="range" id="set-pad" min="0.3" max="3" step="0.05" /></label>
+          <label>Campo de visión (FOV) <input type="range" id="set-fov" min="60" max="105" step="1" /></label>
+          <label>Asistencia de apuntado (táctil y mando) <input type="checkbox" id="set-assist" /></label>
+          <label>Invertir eje Y <input type="checkbox" id="set-invert" /></label>
+          <p class="group">Accesibilidad</p>
+          <label>Reducir movimiento (sin balanceo ni temblor) <input type="checkbox" id="set-motion" /></label>
+          <label>Mira de alto contraste <input type="checkbox" id="set-cross" /></label>
+          <label>Números de daño <input type="checkbox" id="set-dmgnum" /></label>
+          <label>Tamaño del HUD <input type="range" id="set-hud" min="0.8" max="1.4" step="0.05" /></label>
+          <p class="note" id="set-note"></p>
+        </div>
+        </div>
+      </div>
     </div>
-  </div>
-  <div id="credits" class="hidden">
-    <div id="credits-roll"></div>
-    <button id="credits-close">Volver al menú</button>
-  </div>
-  <div id="photo-hint" class="hidden">MODO FOTO · WASD/stick mover · ratón/arrastrar mirar · E/Q subir/bajar · Shift rápido · H ocultar ayuda · Esc/Start/❚❚ salir</div>
-  <div id="rotate"><div class="phone"></div>Gira tu teléfono para jugar en horizontal</div>
-  <div id="fps" class="hidden"></div>
-  <div id="update-toast" class="hidden">Nueva versión disponible <button id="btn-update">Recargar</button></div>
-  <script type="module" src="/src/main.js"></script>
-</body>
+
+    <div id="loading" class="hidden" role="status" aria-live="polite">
+      <canvas id="loading-art" width="960" height="400"></canvas>
+      <div class="loading-box">
+        <div class="loading-kicker" id="loading-kicker">MISIÓN</div>
+        <h2 id="loading-title"></h2>
+        <div class="bar"><i id="loading-bar"></i></div>
+        <div class="loading-stage" id="loading-stage"></div>
+        <p class="tip"><span class="tip-label">Consejo</span> <span id="loading-tip"></span></p>
+        <div id="loading-error" class="hidden"><p id="loading-error-text"></p><button id="loading-retry">Reintentar</button></div>
+      </div>
+    </div>
+
+    <div id="click-start" class="hidden"><div><svg class="ic big"><use href="#i-play" /></svg><p>Haz clic para empezar</p></div></div>
+    <div id="fatal" class="hidden"><div class="fatal-box"><h2 id="fatal-title"></h2><p id="fatal-text"></p><button id="fatal-retry">Reintentar</button></div></div>
+
+    <div id="story" class="hidden">
+      <div class="story-box">
+        <canvas id="story-art" width="960" height="400"></canvas>
+        <h2 id="story-title"></h2>
+        <div id="story-text"></div>
+        <button id="story-go">Continuar</button>
+      </div>
+    </div>
+    <div id="credits" class="hidden">
+      <div id="credits-roll"></div>
+      <button id="credits-close">Volver al menú</button>
+    </div>
+    <div id="fade"></div>
+    <div id="photo-hint" class="hidden">MODO FOTO · WASD/stick mover · ratón/arrastrar mirar · E/Q subir/bajar · Shift rápido · H ocultar ayuda · Esc/Start/❚❚ salir</div>
+    <div id="rotate"><div class="phone"></div>Gira tu teléfono para jugar en horizontal</div>
+    <div id="fps" class="hidden"></div>
+    <div id="update-toast" class="hidden">Nueva versión disponible <button id="btn-update">Recargar</button></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
 </html>

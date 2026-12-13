@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import './style.css';
+import './ui/theme.css';
 import { Input } from './engine/input.js';
 import { MISSIONS, loadMissionModule, preloadMission } from './missions/index.js';
 import { Player } from './engine/player.js';
@@ -15,6 +16,8 @@ import { sanitizeLevel, overlapping, findFree } from './engine/levelcheck.js';
 import { Achievements, renderAchievements, ACHIEVEMENTS } from './engine/achievements.js';
 import { setLang, getLang, translateDOM, watchDOM } from './engine/i18n.js';
 import { renderControls } from './engine/controls.js';
+import { Coach } from './engine/coach.js';
+import { TIPS } from './content/index.js';
 
 /** Lee JSON del almacenamiento sin romper el juego si está corrupto o bloqueado. */
 function readJSON(key, fallback) {
@@ -47,6 +50,29 @@ const settings = loadSettings();
 const quality = resolveQuality(settings);
 
 // ---------- Render ----------
+function fatal(title, text, action = 'Reintentar') {
+  $('fatal-title').textContent = title;
+  $('fatal-text').textContent = text;
+  $('fatal-retry').textContent = action;
+  $('fatal-retry').onclick = () => location.reload();
+  $('fatal').classList.remove('hidden');
+  document.body.classList.add('ready');
+}
+function hasWebGL() {
+  try {
+    const c = document.createElement('canvas');
+    return !!(c.getContext('webgl2') || c.getContext('webgl'));
+  } catch {
+    return false;
+  }
+}
+if (!hasWebGL()) {
+  fatal(
+    'Tu navegador no puede mostrar gráficos 3D',
+    'Salinar necesita WebGL. Activa la aceleración por hardware o prueba con un navegador actualizado (Chrome, Edge, Firefox o Safari).',
+  );
+  throw new Error('WebGL no disponible');
+}
 const renderer = new THREE.WebGLRenderer({ antialias: !isTouchDevice(), powerPreference: 'high-performance' });
 let renderScale = quality.pixelRatio;
 renderer.setPixelRatio(renderScale);
@@ -143,6 +169,26 @@ const grapple = new Grapple(scene);
 const pickups = new Pickups(scene);
 
 const dust = quality.name === 'baja' ? null : new Dust(scene, quality.name === 'alta' ? 700 : 360);
+
+// Cristal protagonista del menú
+const hero = new THREE.Group();
+{
+  const m = new THREE.MeshStandardMaterial({
+    color: 0xffd8c8,
+    emissive: 0xff7a5a,
+    emissiveIntensity: 0.9,
+    roughness: 0.15,
+    metalness: 0.35,
+    flatShading: true,
+  });
+  const core = new THREE.Mesh(new THREE.OctahedronGeometry(1.4, 0), m);
+  core.scale.y = 1.7;
+  hero.add(core);
+  const rm = new THREE.MeshBasicMaterial({ color: 0xffc8a8, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false });
+  for (let i = 0; i < 2; i++) hero.add(new THREE.Mesh(new THREE.TorusGeometry(2.4 + i * 0.6, 0.03, 4, 48), rm));
+  scene.add(hero);
+}
+const heroRings = hero.children.slice(1);
 
 // ---------- Misiones ----------
 // Metadatos en src/content/missions.json; código cargado bajo demanda (src/missions/index.js).
@@ -254,13 +300,91 @@ function applyAtmosphere(a) {
   post.setGrade(a.grade || {});
 }
 
+// ---------- Guía de primera partida ----------
+const coach = new Coach($('coach'), $('coach-key'), $('coach-text'));
+coach.onStep = () => sound.uiClick();
+coach.onFinish = () => {
+  settings.coachDone = true;
+  saveSettings(settings);
+};
+
+// miniaturas de las tarjetas de misión (se dibujan una vez por ilustración)
+function missionThumb(def) {
+  const art = missionArt(def);
+  if (!artCache[art]) {
+    const c = document.createElement('canvas');
+    drawArt(c, art);
+    const t = document.createElement('canvas');
+    t.width = 480;
+    t.height = 200;
+    t.getContext('2d').drawImage(c, 0, 0, 480, 200);
+    artCache[art] = t.toDataURL('image/jpeg', 0.8);
+  }
+  return artCache[art];
+}
+
+// ---------- Pantalla de carga ----------
+const loadingEl = $('loading');
+let tipTimer = 0;
+const artCache = {};
+function missionArt(def) {
+  return def.mode ? 'dawn' : STORY[def.story]?.art || 'sunset';
+}
+function showLoading(def) {
+  drawArt($('loading-art'), missionArt(def));
+  $('loading-kicker').textContent = def.mode ? 'MODO' : 'MISIÓN';
+  $('loading-title').textContent = def.name;
+  $('loading-error').classList.add('hidden');
+  setLoading(0, '');
+  let i = Math.floor(Math.random() * TIPS.length);
+  const tip = () => {
+    $('loading-tip').textContent = TIPS[i++ % TIPS.length];
+  };
+  tip();
+  clearInterval(tipTimer);
+  tipTimer = setInterval(tip, 3500);
+  loadingEl.classList.remove('hidden');
+}
+function setLoading(pct, stage) {
+  $('loading-bar').style.width = `${pct * 100}%`;
+  $('loading-stage').textContent = stage;
+}
+function hideLoading() {
+  clearInterval(tipTimer);
+  loadingEl.classList.add('hidden');
+}
+const frameWait = () => new Promise(r => requestAnimationFrame(() => r()));
+
 let loadToken = 0;
-async function loadMission(id) {
+async function loadMission(id, { screen = false } = {}) {
   if (game.missionId === id) return;
   const def = MISSIONS.find(m => m.id === id) || MISSIONS[0];
   const token = ++loadToken;
-  const mod = await loadMissionModule(def.id);
+  const t0 = performance.now();
+  if (screen) {
+    showLoading(def);
+    setLoading(0.1, 'Descargando la zona…');
+  }
+  let mod;
+  try {
+    mod = await loadMissionModule(def.id);
+  } catch (e) {
+    // sin conexión y sin caché: error diseñado con reintento
+    if (!screen) showLoading(def);
+    $('loading-error').classList.remove('hidden');
+    $('loading-error-text').textContent = 'No se pudo cargar la misión. Comprueba la conexión y vuelve a intentarlo.';
+    return new Promise((resolve, reject) => {
+      $('loading-retry').onclick = () => {
+        loadToken++;
+        loadMission(id, { screen: true }).then(resolve, reject);
+      };
+    });
+  }
   if (token !== loadToken || game.missionId === def.id) return; // otra carga más reciente ganó
+  if (screen) {
+    setLoading(0.4, 'Construyendo el nivel…');
+    await frameWait();
+  }
   // limpiar la misión anterior
   game.mission?.dispose?.();
   for (const e of game.enemies) scene.remove(e.group);
@@ -279,6 +403,10 @@ async function loadMission(id) {
   level.objects.push(addGlows(scene, level.nests, level.nestColor ?? 0xff8ac0, 3.2));
   game.level = level;
   player.level = level;
+  if (screen) {
+    setLoading(0.65, 'Trazando rutas…');
+    await frameWait();
+  }
   game.nav = new NavField(level);
   game.missionId = def.id;
   game.missionDef = def;
@@ -287,12 +415,25 @@ async function loadMission(id) {
   game.mission = new mod.Mission(game);
   applyAtmosphere(level.atmos);
   $('boss-name').textContent = game.mission.bossName || '';
+  if (screen) {
+    setLoading(0.85, 'Preparando sombreadores…');
+    try {
+      await renderer.compileAsync(scene, camera);
+    } catch {
+      /* opcional */
+    }
+    // tiempo mínimo para que la pantalla no parpadee y se pueda leer el consejo
+    const wait = 1100 - (performance.now() - t0);
+    if (wait > 0) await new Promise(r => setTimeout(r, wait));
+    setLoading(1, 'Listo');
+  }
 }
 
 player.onJump = () => sound.jump();
 player.onLand = v => sound.land(v);
 player.onDamage = (amount, from) => {
   sound.hurt();
+  recentHurt = Math.min(0.6, recentHurt + amount * 0.02);
   player.shake = Math.min(1, player.shake + amount * 0.03);
   game.stats.damageTaken += amount;
   let angle = null;
@@ -349,6 +490,8 @@ function applySettings() {
   input.invertY = settings.invertY;
   touch.sens = settings.touchSens;
   sound.setVolume(settings.volume);
+  sound.setLevels({ music: settings.vMusic, sfx: settings.vSfx, ui: settings.vUi });
+  $('set-coach').checked = !settings.coachDone;
   $('fps').classList.toggle('hidden', !settings.showFps);
   sound.setMusic(settings.music);
 }
@@ -370,6 +513,33 @@ bindSetting('set-invert', 'invertY', 'checked');
 bindSetting('set-volume', 'volume');
 bindSetting('set-fps', 'showFps', 'checked');
 bindSetting('set-music', 'music', 'checked');
+bindSetting('set-vmusic', 'vMusic');
+bindSetting('set-vsfx', 'vSfx');
+bindSetting('set-vui', 'vUi');
+$('set-coach').addEventListener('input', () => {
+  settings.coachDone = !$('set-coach').checked;
+  saveSettings(settings);
+});
+// sonidos de interfaz: al pasar por encima y al pulsar cualquier botón
+let lastHover = null;
+document.addEventListener('mouseover', e => {
+  const b = e.target.closest?.('button, .mission');
+  if (b && b !== lastHover && !b.disabled) {
+    lastHover = b;
+    sound.uiHover();
+  }
+  if (!b) lastHover = null;
+});
+document.addEventListener(
+  'click',
+  e => {
+    if (e.target.closest?.('button')) {
+      sound.init();
+      sound.uiClick();
+    }
+  },
+  true,
+);
 bindSetting('set-pad', 'padSens');
 bindSetting('set-fov', 'fov');
 bindSetting('set-motion', 'reduceMotion', 'checked');
@@ -548,7 +718,15 @@ document.addEventListener('visibilitychange', () => {
 
 // ---------- Flujo de partida ----------
 async function newGame(missionId = game.missionId) {
-  await loadMission(missionId);
+  const changing = missionId !== game.missionId;
+  if (changing) await loadMission(missionId, { screen: true });
+  else {
+    // la zona ya estaba cargada (vista previa): breve pantalla para leer el consejo
+    showLoading(game.missionDef);
+    setLoading(0.55, 'Preparando la partida…');
+    await new Promise(r => setTimeout(r, 750));
+    setLoading(1, 'Listo');
+  }
   game.diffId = settings.difficulty;
   game.diff = DIFFICULTIES[game.diffId];
   player.dmgTakenMul = game.diff.dmg;
@@ -569,6 +747,8 @@ async function newGame(missionId = game.missionId) {
   for (const [k, x, y, z] of game.level.pickups) pickups.spawn(k, new THREE.Vector3(x, y, z), { fixed: true });
   game.mission.reset();
   game.started = true;
+  coach.stop();
+  game.coachPending = game.missionId === 'salina' && !settings.coachDone;
 }
 
 const overlay = $('overlay');
@@ -584,11 +764,14 @@ function showBest() {
 }
 showBest();
 
+const setBtn = (btn, text) => {
+  (btn.querySelector('span') || btn).textContent = text;
+};
 function setOverlay({ title, sub, play, restart, results, cls = '' }) {
   overlay.className = cls;
   $('overlay-title').textContent = title;
   $('overlay-sub').textContent = sub;
-  btnPlay.textContent = play;
+  setBtn(btnPlay, play);
   btnRestart.classList.toggle('hidden', !restart);
   const r = $('results');
   r.classList.toggle('hidden', !results);
@@ -618,11 +801,36 @@ async function enterPlay() {
   try {
     await input.lock();
   } catch {
-    lockMsg.textContent = 'No se pudo capturar el ratón. Espera un segundo y vuelve a hacer clic.';
+    // el navegador no concedió el ratón (p. ej. tras una espera larga): pedir un clic
+    hideLoading();
+    overlay.classList.add('hidden');
+    $('click-start').classList.remove('hidden');
   }
 }
+$('click-start').addEventListener('click', async () => {
+  try {
+    await input.lock();
+    $('click-start').classList.add('hidden');
+  } catch {
+    /* se reintenta con otro clic */
+  }
+});
 
 function startPlaying() {
+  $('click-start').classList.add('hidden');
+  if (!loadingEl.classList.contains('hidden')) {
+    // de la pantalla de carga al juego con un fundido
+    $('fade').classList.add('on');
+    setTimeout(() => {
+      hideLoading();
+      $('fade').classList.remove('on');
+    }, 280);
+  }
+  sound.setMuffled(false);
+  if (game.coachPending) {
+    game.coachPending = false;
+    coach.start();
+  }
   game.state = 'playing';
   $('missions').classList.add('hidden');
   $('difficulty').classList.add('hidden');
@@ -648,6 +856,7 @@ function renderMissions() {
     return `<button class="mission${m.id === selectedMission ? ' sel' : ''}${locked ? ' locked' : ''}${m.mode ? ' mode' : ''}" data-id="${m.id}" ${locked ? 'aria-disabled="true"' : ''}>
     <b>${locked ? '🔒' : num} ${m.name}${progress[m.id]?.won ? ' <span class="done">✓</span>' : ''}</b><small>${locked ? 'Completa la misión anterior para desbloquearla' : m.where}</small>${locked ? '' : recordText(m.id)}</button>`;
   }).join('');
+  box.querySelectorAll('button.mission').forEach(b => b.style.setProperty('--art', `url(${missionThumb(MISSIONS.find(m => m.id === b.dataset.id))})`));
   box.querySelectorAll('button').forEach(b =>
     b.addEventListener('click', () => {
       if (!isUnlocked(b.dataset.id)) {
@@ -732,11 +941,11 @@ $('btn-ach').addEventListener('click', () => {
 function renderShopButton() {
   const show = game.state === 'menu' || game.state === 'dead' || game.state === 'won';
   $('btn-ach').classList.toggle('hidden', !show);
-  $('btn-ach').textContent = `Logros ${ach.count}/${ACHIEVEMENTS.length}`;
+  setBtn($('btn-ach'), `Logros ${ach.count}/${ACHIEVEMENTS.length}`);
   if (!show) $('ach').classList.add('hidden');
   $('btn-photo').classList.toggle('hidden', game.state !== 'paused');
   $('btn-shop').classList.toggle('hidden', !show);
-  $('btn-shop').textContent = `Taller ◆ ${meta.shards}`;
+  setBtn($('btn-shop'), `Taller ◆ ${meta.shards}`);
   if (!show) shopEl.classList.add('hidden');
 }
 renderMissions();
@@ -856,6 +1065,7 @@ function updatePhoto(dt) {
 
 function pause() {
   game.state = 'paused';
+  sound.setMuffled(true);
   renderShopButton();
   hud.show(false);
   touch.reset();
@@ -868,6 +1078,10 @@ game.pause = pause;
 function endGame(won) {
   if (game.state === 'dead' || game.state === 'won') return;
   game.state = won ? 'won' : 'dead';
+  coach.stop();
+  lastPhase = null;
+  sound.stinger(won ? 'victory' : 'defeat');
+  sound.setMuffled(true);
   input.unlock();
   touch.reset();
   const s = game.stats;
@@ -925,7 +1139,7 @@ function endGame(won) {
     const i = MISSIONS.findIndex(m => m.id === game.missionId);
     if (MISSIONS[i + 1] && !MISSIONS[i + 1].mode) {
       selectedMission = MISSIONS[i + 1].id;
-      btnPlay.textContent = 'Siguiente misión';
+      setBtn(btnPlay, 'Siguiente misión');
       preloadMission(selectedMission);
     }
     // final de la campaña: epílogo y créditos
@@ -943,7 +1157,9 @@ const timer = new THREE.Timer();
 timer.connect(document);
 let navT = 0;
 const navTargets = [];
+let lastPhase = null;
 function frame(time) {
+  if (document.body.dataset.state !== game.state) document.body.dataset.state = game.state;
   timer.update(time);
   const dt = Math.min(timer.getDelta(), 0.05);
   input.pollGamepad(dt);
@@ -978,6 +1194,11 @@ function frame(time) {
     projectiles.update(dt, game);
     pickups.update(dt, game);
     game.mission.update(dt, input);
+    coach.update(dt, game);
+    if (game.mission.phase !== lastPhase) {
+      if (lastPhase) sound.stinger(game.mission.phase === 'boss' ? 'boss' : 'objective');
+      lastPhase = game.mission.phase;
+    }
     hud.update(dt, game);
     if (game.touchMode) touch.update(!!game.mission.useTarget);
   } else if (game.state === 'photo') {
@@ -1023,13 +1244,21 @@ function updateStorm(dt) {
 
 // Ambiente: polvo, música según la fase, pasos, latido y cámara del menú
 let lastStep = 0,
-  beatT = 0;
+  beatT = 0,
+  recentHurt = 0;
 function ambience(dt, time) {
   dust?.update(dt, player.pos);
   const phaseI = game.mission.intensity();
   sky.material.uniforms.time.value = (time || 0) * 0.001;
   updateStorm(dt);
-  sound.setIntensity(game.state === 'playing' ? phaseI : game.state === 'dead' ? 0 : 0.2);
+  // intensidad musical: base de la fase + combate cercano + daño reciente + jefe
+  recentHurt = Math.max(0, recentHurt - dt * 0.25);
+  let near = 0;
+  for (const e of game.enemies) if (e.alive && e.state === 'chase' && e.pos.distanceToSquared(player.pos) < 625) near++;
+  const bossOn = game.mission.boss?.active ? 0.35 : 0;
+  const combat = Math.min(1, near * 0.11 + recentHurt + bossOn);
+  const target = game.state === 'playing' ? Math.min(1, phaseI * 0.5 + combat * 0.6 + 0.05) : game.state === 'dead' ? 0 : 0.2;
+  sound.setIntensity(target);
   if (game.state === 'playing' && player.alive) {
     const stepIdx = Math.floor(player.bobT / Math.PI);
     if (stepIdx !== lastStep) {
@@ -1044,11 +1273,28 @@ function ambience(dt, time) {
       }
     }
   }
+  hero.visible = game.state === 'menu';
   if (game.state === 'menu') {
-    // cámara que sobrevuela la salina
-    const a = (time || 0) * 0.00005;
-    camera.position.set(Math.sin(a) * 34, 11 + Math.sin(a * 3) * 2, Math.cos(a) * 34);
-    camera.lookAt(0, 2.5, 0);
+    // cámara cinematográfica: órbita lenta con grúa y el cristal protagonista a la derecha
+    const T = (time || 0) * 0.001;
+    const a = T * 0.045 + 0.6;
+    const r = 30 + Math.sin(T * 0.07) * 4;
+    camera.position.set(Math.sin(a) * r, 9 + Math.sin(T * 0.11) * 2.5, Math.cos(a) * r);
+    const look = new THREE.Vector3(Math.sin(a + 1.9) * 9, 7.5, Math.cos(a + 1.9) * 9);
+    camera.lookAt(look);
+    // el cristal flota siempre en el tercio derecho del encuadre
+    camera.updateMatrixWorld();
+    const fwd = new THREE.Vector3(),
+      right = new THREE.Vector3();
+    camera.getWorldDirection(fwd);
+    right.crossVectors(fwd, camera.up).normalize();
+    hero.position.copy(camera.position).addScaledVector(fwd, 16).addScaledVector(right, 5.5);
+    hero.position.y += 0.6 + Math.sin(T * 0.8) * 0.35;
+    hero.rotation.y = T * 0.4;
+    heroRings.forEach((g, i) => {
+      g.rotation.x = Math.PI / 2 + Math.sin(T * 0.5 + i) * 0.3;
+      g.rotation.z = T * (0.3 + i * 0.15) * (i % 2 ? -1 : 1);
+    });
     weapon.view.visible = false;
   }
 }
