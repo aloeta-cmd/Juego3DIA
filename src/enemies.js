@@ -268,7 +268,7 @@ export class Enemy {
     const onPlat = p => !!plat && p.x > plat.minX - 0.2 && p.x < plat.maxX + 0.2 && p.z > plat.minZ - 0.2 && p.z < plat.maxZ + 0.2 && p.y > plat.y - 0.6;
     const playerUp = onPlat(P), meUp = this.cfg.flying ? false : onPlat(this.pos);
 
-    if (this.sees && dist < 9 && (this.cfg.flying || Math.abs(dy) < 1.2)) { out.x = dx / dist; out.z = dz / dist; return; }
+    if (this.sees && dist < 9 && !(this.noDirectT > 0) && (this.cfg.flying || Math.abs(dy) < 1.2)) { out.x = dx / dist; out.z = dz / dist; return; }
     if (!this.cfg.flying && playerUp !== meUp) {
       // buscar la escalera más cercana
       let best = null, bd = Infinity;
@@ -420,8 +420,14 @@ export class Enemy {
     const moved = Math.hypot(this.pos.x - prevX, this.pos.z - prevZ) / Math.max(dt, 1e-4);
     if (this.state === 'chase' && res.hitWall && moved < want * 0.4 && this.act !== 'charge') {
       this.stuckT += dt;
-      if (this.stuckT > 0.4) { this.sideT = 0.6 + Math.random() * 0.5; this.sideSign = Math.random() < 0.5 ? 1 : -1; this.stuckT = 0; }
-    } else this.stuckT = Math.max(0, this.stuckT - dt);
+      if (this.stuckT > 0.4) {
+        this.sideT = 0.6 + Math.random() * 0.5; this.sideSign = Math.random() < 0.5 ? 1 : -1; this.stuckT = 0;
+        // si se repite, deja de ir en línea recta (rendijas por las que ve pero no cabe)
+        this.stuckCount = (this.stuckCount || 0) + 1;
+        if (this.stuckCount >= 2) { this.noDirectT = 4; this.stuckCount = 0; }
+      }
+    } else { this.stuckT = Math.max(0, this.stuckT - dt); if (moved > want * 0.7) this.stuckCount = 0; }
+    if (this.noDirectT > 0) this.noDirectT -= dt;
 
     this.group.rotation.y = this.yaw;
   }

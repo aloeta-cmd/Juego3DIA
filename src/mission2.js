@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { Colossus } from './boss2.js';
 import { lineOfSight } from './physics.js';
+import { jitterSpawn } from './levelcheck.js';
 
 const SURVIVE_TIME = 40, BEACON_TIME = 3;
 
@@ -345,7 +346,7 @@ export class StormMission {
       .sort((a, b) => (a.seen - b.seen) || (a.d - b.d)).slice(0, 4);
     if (!cands.length) return;
     const c = cands[Math.floor(Math.random() * cands.length)].s;
-    g.spawnEnemy(kind, new THREE.Vector3(c.x + (Math.random() - 0.5) * 3, 0, c.z + (Math.random() - 0.5) * 3), { hunt: true });
+    g.spawnEnemy(kind, jitterSpawn(g.level, c), { hunt: true });
   }
 }
 

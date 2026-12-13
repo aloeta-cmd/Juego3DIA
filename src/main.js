@@ -8,7 +8,7 @@ import { Weapon } from './weapon.js';
 import { Effects } from './effects.js';
 import { Sound } from './audio.js';
 import { NavField } from './nav.js';
-import { Enemy, Projectiles } from './enemies.js';
+import { Enemy, Projectiles, TYPES } from './enemies.js';
 import { Pickups } from './pickups.js';
 import { Mission } from './mission.js';
 import { StormMission } from './mission2.js';
@@ -19,6 +19,16 @@ import { buildNucleo } from './nucleo.js';
 import { CoreMission } from './mission4.js';
 import { WavesMission } from './waves.js';
 import { STORY, CREDITS, drawArt } from './story.js';
+import { sanitizeLevel, overlapping, findFree } from './levelcheck.js';
+
+/** Lee JSON del almacenamiento sin romper el juego si está corrupto o bloqueado. */
+function readJSON(key, fallback) {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) || 'null');
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : fallback;
+  } catch { return fallback; }
+}
+function writeJSON(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* almacenamiento lleno o bloqueado */ } }
 import { loadMeta, saveMeta, hasPerk, renderShop, SHARD_REWARD } from './meta.js';
 import { Hud } from './hud.js';
 import { setupPWA } from './pwa.js';
@@ -143,6 +153,8 @@ const game = {
   score(n) { this.stats.score += n; },
   spawnEnemy(kind, pos, { hunt = false, patrolForever = false } = {}) {
     const e = new Enemy(kind, this, this.mission.enemyLevel());
+    // nunca dentro de la geometría
+    if (!TYPES[kind].flying && overlapping(this.level.boxes, pos, TYPES[kind].radius, TYPES[kind].height)) pos = findFree(this.level.boxes, pos, TYPES[kind].radius, TYPES[kind].height);
     e.spawn(pos);
     if (patrolForever) e.patrolTime = Infinity;
     else if (hunt) e.patrolTime = 0.6 + Math.random() * 1.2;
@@ -207,6 +219,7 @@ function loadMission(id) {
     for (const o of game.level.objects) { scene.remove(o); o.traverse?.(c => { c.geometry?.dispose?.(); }); }
   }
   const level = def.build(scene, quality);
+  sanitizeLevel(level);
   level.objects.push(addGlows(scene, level.lamps, level.lampColor ?? 0xffb060, 1.8));
   level.objects.push(addGlows(scene, level.nests, level.nestColor ?? 0xff8ac0, 3.2));
   game.level = level;
@@ -426,8 +439,8 @@ const btnRestart = $('btn-restart');
 document.querySelectorAll('.version').forEach(el => (el.textContent = `v ${VERSION}`));
 const BEST_KEY = 'salinar.best';
 function showBest() {
-  const b = JSON.parse(localStorage.getItem(BEST_KEY) || 'null');
-  $('best').textContent = b ? `Mejor resultado: ${b.score.toLocaleString('es')} puntos (${b.won ? 'misión cumplida' : 'caído'})` : '';
+  const b = readJSON(BEST_KEY, null);
+  $('best').textContent = b && Number.isFinite(b.score) ? `Mejor resultado: ${b.score.toLocaleString('es')} puntos (${b.won ? 'misión cumplida' : 'caído'})` : '';
 }
 showBest();
 
@@ -472,7 +485,8 @@ function startPlaying() {
 
 // Selector de misión (en el menú y en la pantalla de resultados)
 const PROGRESS_KEY = 'salinar.progress';
-const progress = JSON.parse(localStorage.getItem(PROGRESS_KEY) || '{}');
+const progress = readJSON(PROGRESS_KEY, {});
+for (const k of Object.keys(progress)) if (!progress[k] || typeof progress[k] !== 'object') delete progress[k]; // datos dañados
 let selectedMission = game.missionId;
 function renderMissions() {
   const box = $('missions');
@@ -503,7 +517,8 @@ function isUnlocked(id) {
 function recordText(id) {
   const r = progress[id]?.records;
   if (!r) return '';
-  const parts = Object.entries(r).map(([d, v]) => `${DIFFICULTIES[d].name}: ${v.best.toLocaleString('es')} pts${v.wave ? ` · oleada ${v.wave}` : ''}${v.time ? ` · ${fmtTime(v.time)}` : ''}`);
+  if (typeof r !== 'object') return '';
+  const parts = Object.entries(r).filter(([d, v]) => DIFFICULTIES[d] && Number.isFinite(v?.best)).map(([d, v]) => `${DIFFICULTIES[d].name}: ${v.best.toLocaleString('es')} pts${v.wave ? ` · oleada ${v.wave}` : ''}${v.time ? ` · ${fmtTime(v.time)}` : ''}`);
   return `<span class="rec">Récords — ${parts.join(' | ')}</span>`;
 }
 const fmtTime = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -540,7 +555,7 @@ btnPlay.addEventListener('click', () => {
   if (fresh && story && !progress[selectedMission]?.storySeen && game.state !== 'paused') {
     showStory(selectedMission, () => {
       (progress[selectedMission] = progress[selectedMission] || {}).storySeen = true;
-      localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
+      writeJSON(PROGRESS_KEY, progress);
       newGame(selectedMission);
       enterPlay();
     });
@@ -612,9 +627,9 @@ function endGame(won) {
   const phaseName = game.mission.phaseName();
   const waves = game.mission.isWaves;
   const rank = waves ? `Llegaste a la oleada ${game.mission.wave}` : won ? (s.time < 420 && acc > 45 ? 'Rango: Cristal Puro' : s.time < 600 ? 'Rango: Salinero Veterano' : 'Rango: Superviviente') : `Caíste en la fase: ${phaseName}`;
-  const best = JSON.parse(localStorage.getItem(BEST_KEY) || 'null');
-  const isBest = !best || s.score > best.score;
-  if (isBest) localStorage.setItem(BEST_KEY, JSON.stringify({ score: s.score, won, time: t }));
+  const best = readJSON(BEST_KEY, null);
+  const isBest = !best || !Number.isFinite(best.score) || s.score > best.score;
+  if (isBest) writeJSON(BEST_KEY, { score: s.score, won, time: t });
   setOverlay({
     cls: won ? 'win' : 'lose',
     title: waves ? 'FIN DE LA RACHA' : won ? (game.missionId === 'nucleo' ? 'VICTORIA' : 'EXTRAÍDO') : 'DISUELTO',
@@ -632,13 +647,14 @@ function endGame(won) {
   // récords por misión y dificultad (se guardan también las derrotas con su puntuación)
   const pm = progress[game.missionId] = progress[game.missionId] || {};
   pm.records = pm.records || {};
-  const rec = pm.records[game.diffId] || { best: 0 };
+  if (typeof pm.records !== 'object' || Array.isArray(pm.records)) pm.records = {};
+  const rec = pm.records[game.diffId] && Number.isFinite(pm.records[game.diffId].best) ? pm.records[game.diffId] : { best: 0 };
   if (s.score > rec.best) rec.best = s.score;
   if (won && (!rec.time || s.time < rec.time)) rec.time = Math.floor(s.time);
   if (waves) rec.wave = Math.max(rec.wave || 0, game.mission.wave);
   pm.records[game.diffId] = rec;
   if (won) pm.won = true;
-  localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
+  writeJSON(PROGRESS_KEY, progress);
   if (won) {
     const i = MISSIONS.findIndex(m => m.id === game.missionId);
     if (MISSIONS[i + 1] && !MISSIONS[i + 1].mode) { selectedMission = MISSIONS[i + 1].id; btnPlay.textContent = 'Siguiente misión'; }

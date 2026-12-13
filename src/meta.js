@@ -27,12 +27,17 @@ export const SHARD_REWARD = { esquirla: 2, prisma: 3, espejismo: 4, monolito: 6 
 export function loadMeta() {
   let m;
   try { m = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { m = null; }
-  m = m || {};
-  m.shards = m.shards || 0;
-  m.total = m.total || 0;
-  m.upgrades = m.upgrades || {};
-  for (const w of WEAPONS) m.upgrades[w.id] = { mag: 0, rate: 0, damage: 0, spread: 0, ...(m.upgrades[w.id] || {}) };
-  m.perksOwned = m.perksOwned || [];
+  if (!m || typeof m !== 'object' || Array.isArray(m)) m = {}; // datos dañados: empezar de cero
+  const num = (v, max = 1e9) => (Number.isFinite(v) && v >= 0 ? Math.min(max, Math.floor(v)) : 0);
+  m.shards = num(m.shards);
+  m.total = num(m.total);
+  if (!m.upgrades || typeof m.upgrades !== 'object') m.upgrades = {};
+  for (const w of WEAPONS) {
+    const u = m.upgrades[w.id] && typeof m.upgrades[w.id] === 'object' ? m.upgrades[w.id] : {};
+    m.upgrades[w.id] = { mag: num(u.mag, 3), rate: num(u.rate, 3), damage: num(u.damage, 3), spread: num(u.spread, 3) };
+  }
+  m.perksOwned = Array.isArray(m.perksOwned) ? m.perksOwned.filter(id => PERKS.some(p => p.id === id)) : [];
+  if (!Array.isArray(m.perksOn)) m.perksOn = [];
   m.perksOn = (m.perksOn || []).filter(p => m.perksOwned.includes(p)).slice(0, MAX_PERKS);
   return m;
 }

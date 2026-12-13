@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Colossus } from './boss2.js';
 import { lineOfSight } from './physics.js';
+import { jitterSpawn } from './levelcheck.js';
 
 const BREAK = 7;
 
@@ -26,6 +27,7 @@ export class WavesMission {
     this.boss = null;
     this.wave = 0;
     this.useTarget = null;
+    this.queue = [];
     this.startBreak(3);
   }
 
@@ -117,6 +119,6 @@ export class WavesMission {
       .sort((a, b) => (a.seen - b.seen) || (a.d - b.d)).slice(0, 5);
     if (!cands.length) return null;
     const c = cands[Math.floor(Math.random() * cands.length)].s;
-    return new THREE.Vector3(c.x + (Math.random() - 0.5) * 3, 0, c.z + (Math.random() - 0.5) * 3);
+    return jitterSpawn(g.level, c);
   }
 }

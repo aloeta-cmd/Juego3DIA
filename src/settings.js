@@ -31,7 +31,14 @@ export const DIFFICULTIES = {
 };
 
 export function loadSettings() {
-  try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; }
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) || '{}');
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return { ...DEFAULTS };
+    const s = { ...DEFAULTS };
+    for (const k in DEFAULTS) if (typeof v[k] === typeof DEFAULTS[k]) s[k] = v[k]; // solo claves conocidas y del tipo correcto
+    if (!DIFFICULTIES[s.difficulty]) s.difficulty = 'normal';
+    return s;
+  }
   catch { return { ...DEFAULTS }; }
 }
 

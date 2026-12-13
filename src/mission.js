@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { Boss } from './boss.js';
 import { lineOfSight } from './physics.js';
+import { jitterSpawn } from './levelcheck.js';
 
 const VALVES = [
   { pos: new THREE.Vector3(-32, 0, 3.4), name: 'Válvula oeste', face: 0 },
@@ -270,7 +271,7 @@ export class Mission {
     const pool = cands.slice(0, 4);
     if (!pool.length) return null;
     const c = pool[Math.floor(Math.random() * pool.length)].s;
-    return new THREE.Vector3(c.x + (Math.random() - 0.5) * 3, 0, c.z + (Math.random() - 0.5) * 3);
+    return jitterSpawn(g.level, c);
   }
 }
 

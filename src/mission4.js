@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { Sovereign } from './boss4.js';
 import { lineOfSight } from './physics.js';
+import { jitterSpawn } from './levelcheck.js';
 
 const ESCAPE_TIME = 45;
 const PHASES = {
@@ -215,6 +216,6 @@ export class CoreMission {
       .sort((a, b) => (a.seen - b.seen) || (a.d - b.d)).slice(0, 4);
     if (!cands.length) return;
     const c = cands[Math.floor(Math.random() * cands.length)].s;
-    g.spawnEnemy(kind, new THREE.Vector3(c.x, 0, c.z), { hunt: true });
+    g.spawnEnemy(kind, jitterSpawn(g.level, c, 2), { hunt: true });
   }
 }
