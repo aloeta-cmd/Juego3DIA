@@ -144,9 +144,10 @@ export class Player {
   damage(amount, from) {
     if (!this.alive) return;
     amount *= this.dmgTakenMul;
+    const before = this.health;
     this.health = Math.max(0, this.health - amount);
     this.sinceHurt = 0;
-    this.onDamage?.(amount, from);
+    this.onDamage?.(before - this.health, from); // solo la vida realmente perdida
     if (this.health <= 0) { this.alive = false; this.onDeath?.(); }
   }
 }

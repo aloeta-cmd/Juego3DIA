@@ -248,3 +248,21 @@ body.hc #crosshair i:nth-child(3), body.hc #crosshair i:nth-child(4) { width: 10
 #credits button { position: relative; z-index: 2; }
 @media (max-height: 460px) { #story-art { max-height: 38vh; width: auto; max-width: 100%; } #story-text p { font-size: 14px; margin: 4px auto; } #story-title { margin: 8px 0 4px; } }
 #credits button { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: calc(16px + env(safe-area-inset-right)); margin: 0; font-size: 14px; padding: 8px 18px; }
+
+#ach { max-width: 620px; margin: 0 auto 16px; text-align: left; background: rgba(255,255,255,.06); border-radius: 12px; padding: 12px 14px; }
+#ach .shop-head { display: flex; justify-content: space-between; font-weight: 800; letter-spacing: .12em; margin-bottom: 8px; }
+#ach .bank { color: #ffd84a; letter-spacing: 0; }
+.stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 6px; }
+.stats-grid div { background: rgba(0,0,0,.2); border-radius: 8px; padding: 6px; text-align: center; }
+.stats-grid b { display: block; font-size: 18px; } .stats-grid span { font-size: 11px; opacity: .7; }
+#ach .kinds { font-size: 11px; opacity: .7; margin: 4px 0 10px; }
+.achs { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; }
+.ach { display: flex; gap: 10px; align-items: flex-start; background: rgba(0,0,0,.2); border-radius: 8px; padding: 8px 10px; opacity: .65; }
+.ach.done { opacity: 1; outline: 1px solid rgba(255,216,74,.5); }
+.ach .medal { font-size: 22px; color: #ffd84a; line-height: 1; }
+.ach b { display: block; font-size: 14px; } .ach small { display: block; font-size: 11px; opacity: .75; }
+.ach .bar { margin: 4px 0 2px; height: 4px; } .ach .bar i { background: #ffd84a; }
+#photo-hint { position: fixed; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 12; font-size: 12px;
+  background: rgba(20,12,26,.7); padding: 6px 12px; border-radius: 8px; letter-spacing: .04em; pointer-events: none; text-align: center; max-width: 92vw; }
+body.photo #hud > *:not(#touch-ui) { display: none; }
+body.photo #touch-ui .t-btn:not(#t-pause) { display: none; }

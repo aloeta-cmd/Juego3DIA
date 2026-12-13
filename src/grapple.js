@@ -86,6 +86,7 @@ export class Grapple {
       this.activeT = 0;
       player.grappling = true;
       sound.grapple?.();
+      game.onGrapple?.();
     } else if (fire && this.active) {
       this.release(player); // segundo toque: soltar
     }

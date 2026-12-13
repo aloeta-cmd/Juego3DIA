@@ -333,6 +333,7 @@ export class Weapon {
       hits++;
     }
     if (hits) { if (game.stats) game.stats.hits++; game.onHit?.(null, kills > 0, false); }
+    if (kills) game.onBlast?.(kills);
     // daño propio reducido
     const pd = player.pos.clone(); pd.y += 1;
     const dp = pd.distanceTo(at);

@@ -20,6 +20,7 @@ import { CoreMission } from './mission4.js';
 import { WavesMission } from './waves.js';
 import { STORY, CREDITS, drawArt } from './story.js';
 import { sanitizeLevel, overlapping, findFree } from './levelcheck.js';
+import { Achievements, renderAchievements, ACHIEVEMENTS } from './achievements.js';
 
 /** Lee JSON del almacenamiento sin romper el juego si está corrupto o bloqueado. */
 function readJSON(key, fallback) {
@@ -117,7 +118,14 @@ const input = new Input(renderer.domElement);
 const player = new Player(camera, null);
 const weapon = new Weapon(camera, scene);
 const effects = new Effects(scene);
-const touch = new TouchControls(input, $('touch-ui'), { onPause: () => game.state === 'playing' && pause() });
+const touch = new TouchControls(input, $('touch-ui'), { onPause: () => (game.state === 'photo' ? exitPhoto() : game.state === 'playing' && pause()) });
+// logros: aviso al desbloquear (en partida, como aviso del HUD; fuera, en el menú)
+const ach = new Achievements(a => {
+  sound.init?.();
+  hud.toast(`★ Logro desbloqueado: ${a.name}`, 'good', 3.5);
+  const m = document.getElementById('lock-msg');
+  if (m && game.state !== 'playing') m.textContent = `★ Logro desbloqueado: ${a.name}`;
+});
 const sound = new Sound();
 const hud = new Hud();
 const projectiles = new Projectiles(scene);
@@ -164,7 +172,10 @@ const game = {
   },
   onHit(target, killed, crit) {
     hud.hitmarker(killed, crit);
+    if (crit) ach.crit();
   },
+  onBlast(kills) { ach.blast(kills); },
+  onGrapple() { ach.grapple(); },
   onShot() {
     // el disparo se oye: alerta a los Cristálidos cercanos
     for (const e of this.enemies) if (e.alive && e.state === 'patrol' && e.pos.distanceTo(player.pos) < 26) e.alert();
@@ -173,6 +184,7 @@ const game = {
     this.stats.kills++;
     this.score(e.cfg.score);
     this.stats.shards += SHARD_REWARD[e.kind] ?? 2;
+    ach.kill(e.kind);
     if (hasPerk(meta, 'vampiro') && player.alive) player.health = Math.min(player.maxHealth, player.health + 4);
     // recompensas
     const loot = hasPerk(meta, 'botin') ? 1.5 : 1;
@@ -181,7 +193,7 @@ const game = {
     if (r < needHp) pickups.spawn('health', e.pos.clone().setY(Math.max(0, e.cfg.flying ? 0 : e.pos.y)));
     else if (r < needHp + e.cfg.drop * 0.6 * loot) pickups.spawn('ammo', e.pos.clone().setY(Math.max(0, e.cfg.flying ? 0 : e.pos.y)));
   },
-  onBossKilled() { this.stats.shards += 60; hud.toast('+60 ◆ esquirlas', 'good', 2); this.mission.onBossKilled(); },
+  onBossKilled() { this.stats.shards += 60; hud.toast('+60 ◆ esquirlas', 'good', 2); ach.boss(this.mission.bossName); this.mission.onBossKilled(); },
   victory() { endGame(true); },
 };
 
@@ -537,10 +549,21 @@ const shopEl = $('shop');
 $('btn-shop').addEventListener('click', () => {
   shopEl.classList.toggle('hidden');
   $('settings').classList.add('hidden');
-  if (!shopEl.classList.contains('hidden')) renderShop(shopEl, meta, () => { sound.pickup(); renderShopButton(); });
+  $('ach').classList.add('hidden');
+  if (!shopEl.classList.contains('hidden')) renderShop(shopEl, meta, kind => { sound.pickup(); renderShopButton(); if (kind === 'buy') ach.purchase(); });
+});
+$('btn-ach').addEventListener('click', () => {
+  const el = $('ach');
+  el.classList.toggle('hidden');
+  shopEl.classList.add('hidden'); $('settings').classList.add('hidden');
+  if (!el.classList.contains('hidden')) renderAchievements(el, ach);
 });
 function renderShopButton() {
   const show = game.state === 'menu' || game.state === 'dead' || game.state === 'won';
+  $('btn-ach').classList.toggle('hidden', !show);
+  $('btn-ach').textContent = `Logros ${ach.count}/${ACHIEVEMENTS.length}`;
+  if (!show) $('ach').classList.add('hidden');
+  $('btn-photo').classList.toggle('hidden', game.state !== 'paused');
   $('btn-shop').classList.toggle('hidden', !show);
   $('btn-shop').textContent = `Taller ◆ ${meta.shards}`;
   if (!show) shopEl.classList.add('hidden');
@@ -594,9 +617,49 @@ $('btn-story').addEventListener('click', () => {
 btnRestart.addEventListener('click', () => { newGame(); enterPlay(); });
 
 input.onLockChange = locked => {
-  if (locked) startPlaying();
+  if (locked) { if (game.state !== 'photo') startPlaying(); }
   else if (game.state === 'playing') pause();
+  else if (game.state === 'photo') exitPhoto();
 };
+
+// ---------- Modo foto: pausa con cámara libre y sin HUD ----------
+const photo = { yaw: 0, pitch: 0 };
+$('btn-photo').addEventListener('click', async () => {
+  game.state = 'photo';
+  overlay.classList.add('hidden');
+  hud.show(false);
+  weapon.view.visible = false;
+  photo.yaw = player.yaw + player.kickYaw; photo.pitch = player.pitch + player.kickPitch;
+  $('photo-hint').classList.remove('hidden');
+  if (game.touchMode) { touch.enable(true); $('hud').classList.remove('hidden'); document.body.classList.add('photo'); }
+  else if (!game.padMode) { try { await input.lock(); } catch { /* sin captura: se puede salir con Esc */ } }
+});
+function exitPhoto() {
+  if (game.state !== 'photo') return;
+  $('photo-hint').classList.add('hidden');
+  document.body.classList.remove('photo');
+  weapon.view.visible = true;
+  game.state = 'paused';
+  pause();
+}
+function updatePhoto(dt) {
+  const [lx, ly] = input.consumeLook();
+  const k = 0.0022 * input.sensitivity;
+  photo.yaw -= lx * k; photo.pitch = THREE.MathUtils.clamp(photo.pitch - ly * k, -1.5, 1.5);
+  camera.rotation.set(photo.pitch, photo.yaw, 0, 'YXZ');
+  const fast = input.keys.has('ShiftLeft') || input.pad.sprint ? 14 : 5;
+  const mx = input.moveX, my = input.moveY;
+  const up = (input.keys.has('KeyE') || input.keys.has('Space') ? 1 : 0) - (input.keys.has('KeyQ') || input.keys.has('KeyC') ? 1 : 0);
+  const fwd = new THREE.Vector3(); camera.getWorldDirection(fwd);
+  const right = new THREE.Vector3().crossVectors(fwd, camera.up).normalize();
+  camera.position.addScaledVector(fwd, my * fast * dt).addScaledVector(right, mx * fast * dt);
+  camera.position.y += up * fast * dt;
+  camera.position.x = THREE.MathUtils.clamp(camera.position.x, -60, 60);
+  camera.position.z = THREE.MathUtils.clamp(camera.position.z, -60, 60);
+  camera.position.y = THREE.MathUtils.clamp(camera.position.y, 0.3, 30);
+  if (input.pressed.has('KeyH')) $('photo-hint').classList.toggle('hidden');
+  if (input.pressed.has('PadStart') || input.pressed.has('Escape')) exitPhoto();
+}
 
 function pause() {
   game.state = 'paused';
@@ -617,6 +680,7 @@ function endGame(won) {
   const s = game.stats;
   if (won) s.score += Math.max(0, Math.round(3000 - s.time * 5)) + Math.round(player.health * 10);
   s.score = Math.round(s.score * game.diff.score);
+  ach.endRun({ missionId: game.missionId, won, diffId: game.diffId, stats: s, wave: game.mission.isWaves ? game.mission.wave : 0 });
   // esquirlas: se conservan siempre; bonificación al completar la misión
   const bonus = won ? Math.round(80 * game.diff.score) : 0;
   const earned = s.shards + bonus;
@@ -681,6 +745,7 @@ function frame(time) {
     if (!$('story').classList.contains('hidden')) $('story-go').click();
     else if (!$('credits').classList.contains('hidden')) $('credits-close').click();
     else if (game.state === 'playing') pause();
+    else if (game.state === 'photo') { /* lo gestiona updatePhoto */ }
     else if (!overlay.classList.contains('hidden')) btnPlay.click();
   }
   if (game.state === 'playing' && game.stats) {
@@ -707,6 +772,8 @@ function frame(time) {
     game.mission.update(dt, input);
     hud.update(dt, game);
     if (game.touchMode) touch.update(!!game.mission.useTarget);
+  } else if (game.state === 'photo') {
+    updatePhoto(dt);
   } else {
     input.consumeLook();
     if (game.state === 'dead') { player.update(dt, input, 0); for (const e of game.enemies) e.update(dt); }
