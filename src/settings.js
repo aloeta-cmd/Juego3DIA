@@ -19,7 +19,7 @@ export function autoQuality() {
   return mem <= 2 ? 'media' : 'alta';
 }
 
-const DEFAULTS = { quality: 'auto', sens: 1, touchSens: 1, invertY: false, volume: 0.7, aimAssist: true };
+const DEFAULTS = { quality: 'auto', sens: 1, touchSens: 1, invertY: false, volume: 0.7, aimAssist: true, music: true, showFps: false };
 
 export function loadSettings() {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; }

@@ -204,6 +204,46 @@ export function buildLevel(scene, quality) {
     }
   }
 
+  // ---------- Utilería: farolas, bidones, vallas y nidos de cristal ----------
+  const lamps = [];
+  const lampSpots = [[-8, 30], [8, 30], [-18, 0], [18, -8], [-26, -10], [26, 12], [0, -26], [-40, 20], [40, -20], [-10, -44], [10, 44], [40, 40], [-40, -40]];
+  for (const [x, z] of lampSpots) {
+    box(x, 0, z, 0.22, 4.2, 0.22, C.metal, { jitter: 0.02 });
+    box(x + 0.45, 4.1, z, 1.0, 0.14, 0.18, C.metal, { collide: false });
+    box(x + 0.85, 3.86, z, 0.36, 0.24, 0.3, C.amber, { collide: false, jitter: 0 });
+    lamps.push(new THREE.Vector3(x + 0.85, 3.8, z));
+  }
+  // bidones oxidados en grupos
+  const barrelSpots = [[-36, 8], [36, -8], [6, -32], [-20, 34], [24, 36], [-44, -10], [44, 10], [-16, -29], [16, 20]];
+  for (const [x, z] of barrelSpots) {
+    for (let i = 0; i < 3; i++) {
+      const bx = x + (i % 2) * 0.75 - 0.35, bz = z + Math.floor(i / 2) * 0.75 - 0.2;
+      cyl(bx, 0, bz, 0.32, 0.32, 0.95, rng() < 0.5 ? C.rust : C.teal, { seg: 8 });
+      cyl(bx, 0.9, bz, 0.33, 0.33, 0.06, C.rustD, { seg: 8, collide: false });
+    }
+  }
+  // vallas bajas junto a las piscinas (se pueden saltar)
+  for (const [px, pz] of pools) {
+    const side = pz < 0 ? 1 : -1;
+    for (let i = -3; i <= 3; i++) box(px + i * 2.2, 0, pz + side * 7.6, 0.12, 0.9, 0.12, C.rustD, { collide: false });
+    box(px, 0.75, pz + side * 7.6, 13.4, 0.08, 0.08, C.rust, { collide: false });
+    box(px, 0, pz + side * 7.6, 13.4, 0.9, 0.12, C.rust, { collide: true, jitter: 0 });
+    geos.pop(); // solo colisión: la valla visible son los postes y el pasamanos
+  }
+  // nidos de cristal (de donde brotan los Cristálidos)
+  const nests = [];
+  for (const [x, z] of [[-44, -44], [44, -44], [-44, 44], [44, 44], [0, -46], [-46, 0], [46, 0]]) {
+    for (let i = 0; i < 7; i++) {
+      const a = rng() * Math.PI * 2, r = rng() * 1.6;
+      const h = 0.8 + rng() * 1.8;
+      const g = new THREE.ConeGeometry(0.18 + rng() * 0.2, h, 5, 1);
+      g.rotateZ((rng() - 0.5) * 0.7); g.rotateX((rng() - 0.5) * 0.7);
+      g.translate(x + Math.cos(a) * r, h / 2 - 0.1, z + Math.sin(a) * r);
+      geos.push(paint(g, rng() < 0.5 ? 0xd5eef4 : 0xf4c6dc, 0.05));
+    }
+    nests.push(new THREE.Vector3(x, 0.6, z));
+  }
+
   // ---------- Decorado exterior (sin colisión) ----------
   for (let i = 0; i < 60; i++) {
     const ang = rng() * Math.PI * 2, rad = A + 10 + rng() * 60;
@@ -249,7 +289,7 @@ export function buildLevel(scene, quality) {
   ];
   const platform = { minX: -P, maxX: P, minZ: -P, maxZ: P, y: PH };
 
-  return { mesh, floor, boxes, spawns, ramps, platform, playerStart: new THREE.Vector3(0, 0, 42) };
+  return { mesh, floor, boxes, spawns, ramps, platform, lamps, nests, playerStart: new THREE.Vector3(0, 0, 42) };
 }
 
 function makeSaltTexture() {

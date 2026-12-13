@@ -13,6 +13,7 @@ import { Mission } from './mission.js';
 import { Hud } from './hud.js';
 import { setupPWA } from './pwa.js';
 import { TouchControls } from './touch.js';
+import { makeEnvironment, Dust, addGlows } from './ambience.js';
 import { loadSettings, saveSettings, resolveQuality, isTouchDevice } from './settings.js';
 
 const VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev';
@@ -67,7 +68,9 @@ camera.add(sky);
 
 const sunDir = new THREE.Vector3(-0.55, 0.32, -0.77).normalize();
 sky.material.uniforms.sunDir.value.copy(sunDir);
-scene.add(new THREE.HemisphereLight(0xffd6c8, 0x6a5068, 1.25));
+scene.environment = makeEnvironment(renderer, sky.material);
+scene.environmentIntensity = 0.55;
+scene.add(new THREE.HemisphereLight(0xffd6c8, 0x6a5068, 0.95));
 const sun = new THREE.DirectionalLight(0xffc49a, 2.6);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -88,6 +91,10 @@ const hud = new Hud();
 const nav = new NavField(level);
 const projectiles = new Projectiles(scene);
 const pickups = new Pickups(scene);
+
+addGlows(scene, level.lamps, 0xffb060, 1.8);
+addGlows(scene, level.nests, 0xff8ac0, 3.2);
+const dust = quality.name === 'baja' ? null : new Dust(scene, quality.name === 'alta' ? 500 : 260);
 
 const LEVEL_PICKUPS = [
   ['health', -34, -1], ['ammo', -29, -2], ['ammo', 34, -4], ['health', 29, -5], ['ammo', 2, -39],
@@ -144,6 +151,7 @@ player.onJump = () => sound.jump();
 player.onLand = v => sound.land(v);
 player.onDamage = (amount, from) => {
   sound.hurt();
+  player.shake = Math.min(1, player.shake + amount * 0.03);
   game.stats.damageTaken += amount;
   let angle = null;
   if (from) {
@@ -183,6 +191,7 @@ function applySettings() {
   touch.sens = settings.touchSens;
   sound.setVolume(settings.volume);
   $('fps').classList.toggle('hidden', !settings.showFps);
+  sound.setMusic(settings.music);
 }
 const bindSetting = (id, key, prop = 'value', parse = Number) => {
   const el = $(id);
@@ -201,6 +210,7 @@ bindSetting('set-assist', 'aimAssist', 'checked');
 bindSetting('set-invert', 'invertY', 'checked');
 bindSetting('set-volume', 'volume');
 bindSetting('set-fps', 'showFps', 'checked');
+bindSetting('set-music', 'music', 'checked');
 $('btn-settings').addEventListener('click', () => $('settings').classList.toggle('hidden'));
 applySettings();
 
@@ -330,6 +340,8 @@ function setOverlay({ title, sub, play, restart, results, cls = '' }) {
 
 async function enterPlay() {
   sound.init();
+  sound.startAmbience();
+  sound.setMusic(settings.music);
   lockMsg.textContent = '';
   $('settings').classList.add('hidden');
   if (game.touchMode) {
@@ -345,6 +357,7 @@ async function enterPlay() {
 
 function startPlaying() {
   game.state = 'playing';
+  weapon.view.visible = true;
   overlay.classList.add('hidden');
   hud.show(true);
 }
@@ -439,12 +452,33 @@ function frame(time) {
   }
   effects.update(dt);
   dynamicResolution(dt);
+  ambience(dt, time);
   // la sombra sigue al jugador
   sun.position.copy(player.pos).addScaledVector(sunDir, 80);
   sun.target.position.copy(player.pos);
   input.endFrame();
   renderer.render(scene, camera);
 }
+// Ambiente: polvo, música según la fase, pasos, latido y cámara del menú
+let lastStep = 0, beatT = 0;
+function ambience(dt, time) {
+  dust?.update(dt, player.pos);
+  const phaseI = { valves: 0.5, defend: 1, boss: 1, extract: 0.9, done: 0.3 }[mission.phase] ?? 0.2;
+  sound.setIntensity(game.state === 'playing' ? phaseI : game.state === 'dead' ? 0 : 0.2);
+  if (game.state === 'playing' && player.alive) {
+    const stepIdx = Math.floor(player.bobT / Math.PI);
+    if (stepIdx !== lastStep) { lastStep = stepIdx; if (player.onGround && player.speed > 1.5) sound.step(); }
+    if (player.health <= 30) { beatT -= dt; if (beatT <= 0) { beatT = 0.9; sound.heartbeat(); } }
+  }
+  if (game.state === 'menu') {
+    // cámara que sobrevuela la salina
+    const a = (time || 0) * 0.00005;
+    camera.position.set(Math.sin(a) * 34, 11 + Math.sin(a * 3) * 2, Math.cos(a) * 34);
+    camera.lookAt(0, 2.5, 0);
+    weapon.view.visible = false;
+  }
+}
+
 player.update(0, input, 1);
 renderer.setAnimationLoop(frame);
 

@@ -30,6 +30,7 @@ export class Player {
     this.alive = true;
     this.camY = this.pos.y + EYE;
     this.landKick = 0;
+    this.shake = 0;
     this.sprinting = false;
     this.speed = 0;
   }
@@ -103,8 +104,11 @@ export class Player {
     const bobY = Math.sin(this.bobT * 2) * 0.045 * this.bobAmount;
     const bobX = Math.cos(this.bobT) * 0.03 * this.bobAmount;
     const deathDrop = this.alive ? 0 : -1.2;
-    this.camera.position.set(this.pos.x + bobX * cos, this.camY + bobY - this.landKick + deathDrop, this.pos.z - bobX * sin);
-    this.camera.rotation.set(this.pitch + this.kickPitch, this.yaw + this.kickYaw, this.alive ? 0 : 0.5, 'YXZ');
+    this.shake = Math.max(0, this.shake - dt * 2.5);
+    const sh = this.shake * this.shake * 0.06;
+    const shx = (Math.random() - 0.5) * sh, shy = (Math.random() - 0.5) * sh;
+    this.camera.position.set(this.pos.x + bobX * cos + shx, this.camY + bobY - this.landKick + deathDrop + shy, this.pos.z - bobX * sin);
+    this.camera.rotation.set(this.pitch + this.kickPitch + shy * 0.5, this.yaw + this.kickYaw + shx * 0.5, (this.alive ? 0 : 0.5) + shx * 0.3, 'YXZ');
   }
 
   damage(amount, from) {

@@ -125,6 +125,122 @@ export class Sound {
     if (!this.ctx) return;
     [523, 659, 784, 1046].forEach((f, i) => this._tone(0.4, { type: 'sine', freq: f, gain: 0.12, delay: i * 0.09 }));
   }
+  // ---------- Ambiente y música ----------
+  startAmbience() {
+    if (!this.ctx || this.wind) return;
+    const c = this.ctx;
+    // viento: ruido filtrado con barrido lento
+    const src = c.createBufferSource();
+    src.buffer = this.noise; src.loop = true;
+    const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 400; f.Q.value = 0.6;
+    const lfo = c.createOscillator(); lfo.frequency.value = 0.07;
+    const lfoG = c.createGain(); lfoG.gain.value = 220;
+    lfo.connect(lfoG).connect(f.frequency);
+    const g = c.createGain(); g.gain.value = 0.05;
+    src.connect(f).connect(g).connect(this.master);
+    src.start(); lfo.start();
+    this.wind = g;
+    this.startMusic();
+  }
+
+  startMusic() {
+    const c = this.ctx;
+    this.intensity = 0.2;
+    this.targetIntensity = 0.2;
+    this.step16 = 0;
+    this.nextNote = c.currentTime + 0.1;
+    // progresión original en re menor dórico (re, do, sib, la sus)
+    this.chords = [[50, 57, 60, 65], [48, 55, 60, 64], [46, 53, 58, 62], [45, 52, 57, 64]];
+    this.arp = [0, 2, 1, 3, 2, 1, 3, 1];
+    const tick = () => {
+      if (!this.ctx) return;
+      const spb = 60 / 92 / 4; // semicorcheas a 92 ppm
+      while (this.nextNote < this.ctx.currentTime + 0.15) {
+        this.scheduleStep(this.step16, this.nextNote, spb);
+        this.nextNote += spb;
+        this.step16 = (this.step16 + 1) % 256;
+      }
+      this.intensity += (this.targetIntensity - this.intensity) * 0.05;
+    };
+    this.musicTimer = setInterval(tick, 50);
+  }
+
+  setIntensity(x) { this.targetIntensity = x; }
+
+  setMusic(on) { this.musicOn = on; if (this.musicBus) this.musicBus.gain.value = on ? 0.22 : 0; }
+
+  scheduleStep(s, t, spb) {
+    const I = this.intensity;
+    const bar = Math.floor(s / 16) % 4;
+    const ch = this.chords[bar];
+    const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+    const bus = this.musicBus;
+    // pad al inicio de cada compás
+    if (s % 16 === 0) {
+      for (const n of ch) {
+        for (const det of [-6, 6]) {
+          const o = this.ctx.createOscillator(); o.type = 'sawtooth';
+          o.frequency.value = mtof(n); o.detune.value = det;
+          const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 500 + I * 900; f.Q.value = 0.7;
+          const g = this.ctx.createGain();
+          const dur = spb * 16;
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.linearRampToValueAtTime(0.035, t + dur * 0.3);
+          g.gain.linearRampToValueAtTime(0.0001, t + dur * 1.05);
+          o.connect(f).connect(g).connect(bus);
+          o.start(t); o.stop(t + dur * 1.1);
+        }
+      }
+    }
+    // bajo pulsante
+    if (I > 0.35 && s % 4 === 0) this.note(mtof(ch[0] - 12), t, spb * 3, I > 0.8 ? 0.22 : 0.14, 'triangle', bus);
+    // arpegio
+    if (I > 0.55 && s % 2 === 0) {
+      const n = ch[this.arp[(s / 2) % 8]] + 12;
+      this.note(mtof(n), t, spb * 1.6, 0.045, 'square', bus, 1800);
+    }
+    // percusión en tensión alta
+    if (I > 0.8) {
+      if (s % 8 === 0) this.kick(t, bus);
+      if (s % 4 === 2) this.hat(t, bus, 0.05);
+      if (s % 16 === 12) this.hat(t, bus, 0.09, 0.12);
+    }
+  }
+
+  note(freq, t, dur, gain, type, dest, cutoff) {
+    const o = this.ctx.createOscillator(); o.type = type; o.frequency.value = freq;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    let n = o.connect(g);
+    if (cutoff) { const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cutoff; n = n.connect(f); }
+    n.connect(dest);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+
+  kick(t, dest) {
+    const o = this.ctx.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.15);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.5, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+    o.connect(g).connect(dest); o.start(t); o.stop(t + 0.25);
+  }
+
+  hat(t, dest, gain, dur = 0.04) {
+    const src = this.ctx.createBufferSource(); src.buffer = this.noise;
+    const f = this.ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 7000;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f).connect(g).connect(dest); src.start(t, Math.random(), dur + 0.02);
+  }
+
+  heartbeat() {
+    if (!this.ctx) return;
+    this._tone(0.12, { type: 'sine', freq: 60, freqEnd: 40, gain: 0.35 });
+    this._tone(0.1, { type: 'sine', freq: 55, freqEnd: 38, gain: 0.25, delay: 0.18 });
+  }
+
   death() {
     if (!this.ctx) return;
     this._tone(1.4, { type: 'sawtooth', freq: 220, freqEnd: 40, gain: 0.25 });
