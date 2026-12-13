@@ -21,6 +21,8 @@ import { WavesMission } from './waves.js';
 import { STORY, CREDITS, drawArt } from './story.js';
 import { sanitizeLevel, overlapping, findFree } from './levelcheck.js';
 import { Achievements, renderAchievements, ACHIEVEMENTS } from './achievements.js';
+import { setLang, getLang, translateDOM, watchDOM } from './i18n.js';
+import { renderControls } from './controls.js';
 
 /** Lee JSON del almacenamiento sin romper el juego si está corrupto o bloqueado. */
 function readJSON(key, fallback) {
@@ -293,6 +295,7 @@ function applySettings() {
   camera.fov = settings.fov; camera.updateProjectionMatrix();
   player.motion = settings.reduceMotion ? 0 : 1;
   hud.showDamage = settings.damageNumbers;
+  applyLanguage();
   document.body.classList.toggle('hc', settings.contrastCrosshair);
   document.documentElement.style.setProperty('--hud-scale', settings.hudScale);
   input.invertY = settings.invertY;
@@ -325,8 +328,21 @@ bindSetting('set-motion', 'reduceMotion', 'checked');
 bindSetting('set-cross', 'contrastCrosshair', 'checked');
 bindSetting('set-hud', 'hudScale');
 bindSetting('set-dmgnum', 'damageNumbers', 'checked');
+bindSetting('set-lang', 'lang', 'value', String);
 $('btn-settings').addEventListener('click', () => { $('settings').classList.toggle('hidden'); $('shop').classList.add('hidden'); });
 applySettings();
+
+// ---------- Idioma ----------
+function applyLanguage() {
+  const want = settings.lang || ((navigator.language || 'es').toLowerCase().startsWith('es') ? 'es' : 'en');
+  $('set-lang').value = want;
+  if (want === getLang() && applyLanguage.done) return;
+  applyLanguage.done = true;
+  setLang(want);
+  hud.cache = {};
+  watchDOM(want === 'en');
+  translateDOM(document.body);
+}
 
 // ---------- Táctil / móvil ----------
 const HELP_PAD = 'Stick izq. moverse · Stick der. apuntar · RT disparar · A saltar · X recargar (mantener: usar) · B agacharse · Y/LB armas · RB gancho · LT correr · Start pausa';
@@ -552,10 +568,18 @@ $('btn-shop').addEventListener('click', () => {
   $('ach').classList.add('hidden');
   if (!shopEl.classList.contains('hidden')) renderShop(shopEl, meta, kind => { sound.pickup(); renderShopButton(); if (kind === 'buy') ach.purchase(); });
 });
+let ctab = 'kb';
+function showControlsTab(t) { ctab = t; renderControls($('controls'), ctab, showControlsTab); translateDOM($('controls')); }
+$('btn-controls').addEventListener('click', () => {
+  const el = $('controls');
+  el.classList.toggle('hidden');
+  shopEl.classList.add('hidden'); $('settings').classList.add('hidden'); $('ach').classList.add('hidden');
+  if (!el.classList.contains('hidden')) showControlsTab(game.padMode ? 'pad' : game.touchMode ? 'touch' : ctab);
+});
 $('btn-ach').addEventListener('click', () => {
   const el = $('ach');
   el.classList.toggle('hidden');
-  shopEl.classList.add('hidden'); $('settings').classList.add('hidden');
+  shopEl.classList.add('hidden'); $('settings').classList.add('hidden'); $('controls').classList.add('hidden');
   if (!el.classList.contains('hidden')) renderAchievements(el, ach);
 });
 function renderShopButton() {

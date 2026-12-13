@@ -1,5 +1,6 @@
 // HUD en DOM: objetivo, marcadores en el mundo, salud, munición, daño, avisos.
 import * as THREE from 'three';
+import { tr } from './i18n.js';
 
 const $ = id => document.getElementById(id);
 const _p = new THREE.Vector3();
@@ -29,7 +30,7 @@ export class Hud {
   set(key, el, prop, value) {
     if (this.cache[key] === value) return;
     this.cache[key] = value;
-    if (prop === 'text') el.textContent = value;
+    if (prop === 'text') el.textContent = tr(value);
     else if (prop === 'width') el.style.width = value;
   }
 
@@ -86,8 +87,8 @@ export class Hud {
   }
 
   banner(title, sub, time = 3.5) {
-    this.el.bannerTitle.textContent = title;
-    this.el.bannerSub.textContent = sub || '';
+    this.el.bannerTitle.textContent = tr(title);
+    this.el.bannerSub.textContent = tr(sub || '');
     this.el.banner.classList.add('on');
     this.bannerT = time;
   }
@@ -98,7 +99,7 @@ export class Hud {
     this.lastToast = text; this.lastToastT = now;
     const d = document.createElement('div');
     d.className = 'toast ' + kind;
-    d.textContent = text;
+    d.textContent = tr(text);
     d.style.animationDuration = time + 's';
     this.el.toasts.appendChild(d);
     setTimeout(() => d.remove(), time * 1000);
@@ -223,7 +224,7 @@ export class Hud {
       d.className = `marker ${m.kind}${edge ? ' edge' : ''}`;
       const dist = Math.round(m.pos.distanceTo(game.player.pos));
       const txt = `${m.label} · ${dist} m`;
-      if (d._txt !== txt) { d._txt = txt; d.lastChild.textContent = txt; }
+      if (d._txt !== txt) { d._txt = txt; d.lastChild.textContent = tr(txt); }
     });
   }
 }

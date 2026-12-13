@@ -28,6 +28,10 @@ Todo se guarda en el navegador.
 
 17 logros (bajas, críticos, misiones, dificultad, precisión, contrarreloj, oleadas, gancho, Taller y jefes) con su pantalla de progreso y estadísticas totales (bajas por tipo, precisión, tiempo jugado, partidas, caídas, mejor oleada). En la pausa, **Modo foto**: cámara libre sin HUD (WASD/stick, ratón o arrastrar, E/Q subir y bajar, Shift rápido, H oculta la ayuda; Esc, Start o ❚❚ para salir).
 
+## Idioma y controles
+
+Español o inglés (automático según el navegador; se cambia en Ajustes → Idioma). La pantalla **Controles** del menú muestra de forma visual el teclado y ratón, el mando y los controles táctiles.
+
 ## Mando
 
 Compatible con mandos estándar (Gamepad API): stick izquierdo moverse, stick derecho apuntar (con curva de respuesta), RT disparar, A saltar, X recargar (mantener: usar), B agacharse, Y/RB/LB cambiar de arma, LT correr, Start pausa/jugar. Asistencia de apuntado opcional.
