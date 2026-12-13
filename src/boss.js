@@ -17,7 +17,7 @@ function raySphere(o, d, c, r, maxDist) {
   return t;
 }
 
-class Part {
+export class Part {
   constructor(boss, mesh, radius, hp, color) {
     this.boss = boss; this.mesh = mesh; this.radius = radius;
     this.hp = this.maxHp = hp; this.alive = true; this.shardColor = color; this.flash = 0;

@@ -336,7 +336,7 @@ export class Enemy {
     if (this.thinkT <= 0) {
       this.thinkT = 0.2 + Math.random() * 0.1;
       _eye.set(this.pos.x, this.pos.y + this.cfg.eyeY, this.pos.z);
-      this.sees = P.alive && dist < 55 && lineOfSight(g.level.boxes, _eye, g.camera.position);
+      this.sees = P.alive && dist < (g.level.sight ?? 55) && lineOfSight(g.level.boxes, _eye, g.camera.position);
       if (this.state === 'patrol' && this.sees) {
         const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
         const facing = (fx * dx + fz * dz) / (dist || 1);
@@ -693,25 +693,33 @@ export class Projectiles {
   constructor(scene) {
     this.list = [];
     const geo = new THREE.IcosahedronGeometry(0.16, 0);
-    const mat = new THREE.MeshBasicMaterial({ color: 0xff8ab0 });
+    this.mat = new THREE.MeshBasicMaterial({ color: 0xff8ab0 });
+    this.rockMat = new THREE.MeshStandardMaterial({ color: 0xd8d0dc, emissive: 0x402838, flatShading: true, roughness: 0.8 });
     const glowMat = new THREE.MeshBasicMaterial({ color: 0xff5f8f, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false });
     const glowGeo = new THREE.IcosahedronGeometry(0.32, 1);
     for (let i = 0; i < 30; i++) {
-      const m = new THREE.Mesh(geo, mat);
+      const m = new THREE.Mesh(geo, this.mat);
       m.add(new THREE.Mesh(glowGeo, glowMat));
       m.visible = false;
       scene.add(m);
-      this.list.push({ mesh: m, vel: new THREE.Vector3(), life: 0, dmg: 0 });
+      this.list.push({ mesh: m, vel: new THREE.Vector3(), life: 0, dmg: 0, gravity: 0, splash: 0 });
     }
   }
 
-  fire(from, dir, speed, dmg) {
+  /** opts: gravity (m/s²), splash (radio de daño en área), rock (roca grande del Coloso) */
+  fire(from, dir, speed, dmg, { gravity = 0, splash = 0, rock = false } = {}) {
     const p = this.list.find(p => p.life <= 0);
     if (!p) return;
     p.mesh.position.copy(from);
     p.vel.copy(dir).multiplyScalar(speed);
-    p.life = 4;
+    p.life = 5;
     p.dmg = dmg;
+    p.gravity = gravity;
+    p.splash = splash;
+    p.rock = rock;
+    p.mesh.material = rock ? this.rockMat : this.mat;
+    p.mesh.children[0].visible = !rock;
+    p.mesh.scale.setScalar(rock ? 4.5 : 1);
     p.mesh.visible = true;
   }
 
@@ -722,6 +730,7 @@ export class Projectiles {
     for (const p of this.list) {
       if (p.life <= 0) continue;
       p.life -= dt;
+      p.vel.y -= p.gravity * dt;
       const pos = p.mesh.position;
       const step = p.vel.length() * dt;
       _v.copy(p.vel).normalize();
@@ -731,13 +740,25 @@ export class Projectiles {
       // impacto con el jugador (segmento vertical del cuerpo)
       const py = THREE.MathUtils.clamp(pos.y, P.pos.y + 0.3, P.pos.y + P.height - 0.2);
       const dd = Math.hypot(pos.x - P.pos.x, pos.y - py, pos.z - P.pos.z);
-      if (P.alive && dd < 0.6) {
+      const color = p.rock ? 0xe0d8e4 : 0xff8ab0;
+      let boom = null;
+      if (P.alive && dd < (p.rock ? 1.0 : 0.6)) {
         P.damage(p.dmg, pos);
-        game.effects.burst(pos, _v.negate(), 8, 0xff8ab0, 3, 0.4, 0.8);
+        game.effects.burst(pos, _v.clone().negate(), 8, color, 3, 0.4, 0.8);
+        boom = pos;
         p.life = 0;
       } else if (hit) {
-        game.effects.burst(hit.point, hit.normal, 8, 0xff8ab0, 3, 0.5, 0.8);
+        game.effects.burst(hit.point, hit.normal, p.rock ? 24 : 8, color, p.rock ? 6 : 3, 0.6, p.rock ? 1.6 : 0.8);
+        boom = hit.point;
         p.life = 0;
+      }
+      if (boom && p.splash) {
+        // daño en área (sin repetir si ya golpeó de lleno)
+        const d = Math.hypot(P.pos.x - boom.x, P.pos.y + 1 - boom.y, P.pos.z - boom.z);
+        if (dd >= 1.0 && d < p.splash && P.alive) P.damage(p.dmg * (1 - d / p.splash) * 0.8, boom);
+        game.effects.explosion?.(boom, p.splash);
+        game.sound.explosion?.(0.6);
+        P.shake = Math.min(1, (P.shake || 0) + Math.max(0, 1 - d / 20) * 0.6);
       }
       if (p.life <= 0) p.mesh.visible = false;
     }

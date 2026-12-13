@@ -120,7 +120,7 @@ export class Hud {
     if (showBoss) {
       const shielded = boss.shieldsUp;
       el.bossBar.classList.toggle('shielded', shielded);
-      const frac = shielded ? boss.shields.reduce((a, p) => a + Math.max(0, p.hp) / p.maxHp, 0) / 4 : boss.hpFrac;
+      const frac = shielded ? boss.shields.reduce((a, p) => a + Math.max(0, p.hp) / p.maxHp, 0) / boss.shields.length : boss.hpFrac;
       this.set('bhp', el.bossHp, 'width', `${frac * 100}%`);
     }
     // usar

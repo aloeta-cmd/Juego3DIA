@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import './style.css';
-import { buildLevel } from './level.js';
+import { buildLevel as buildSalina } from './level.js';
+import { buildRefineria } from './refineria.js';
 import { Input } from './input.js';
 import { Player } from './player.js';
 import { Weapon } from './weapon.js';
@@ -10,6 +11,7 @@ import { NavField } from './nav.js';
 import { Enemy, Projectiles } from './enemies.js';
 import { Pickups } from './pickups.js';
 import { Mission } from './mission.js';
+import { StormMission } from './mission2.js';
 import { Hud } from './hud.js';
 import { setupPWA } from './pwa.js';
 import { TouchControls } from './touch.js';
@@ -46,17 +48,30 @@ const sky = new THREE.Mesh(
   new THREE.SphereGeometry(300, 24, 12),
   new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { sunDir: { value: new THREE.Vector3() } },
+    uniforms: {
+      sunDir: { value: new THREE.Vector3() }, top: { value: new THREE.Color() }, mid: { value: new THREE.Color() },
+      hor: { value: new THREE.Color() }, below: { value: new THREE.Color() }, sunCol: { value: new THREE.Color() },
+      flash: { value: 0 }, time: { value: 0 }, storm: { value: 0 },
+    },
     vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = modelViewMatrix * vec4(position,1.); gl_Position = projectionMatrix * p; gl_Position.z = gl_Position.w; }`,
-    fragmentShader: `varying vec3 vDir; uniform vec3 sunDir;
+    fragmentShader: `varying vec3 vDir; uniform vec3 sunDir, top, mid, hor, below, sunCol; uniform float flash, time, storm;
+      float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
+        return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
       void main(){
         float h = vDir.y;
-        vec3 top = vec3(0.16,0.10,0.26), mid = vec3(0.62,0.38,0.52), hor = vec3(0.98,0.70,0.58);
         vec3 c = mix(hor, mid, smoothstep(0.0, 0.18, h));
         c = mix(c, top, smoothstep(0.18, 0.7, h));
-        c = mix(c, vec3(0.79,0.60,0.65), smoothstep(0.02, -0.1, h));
+        c = mix(c, below, smoothstep(0.02, -0.1, h));
+        if (storm > 0.0) {
+          // nubes de tormenta que corren con el viento
+          vec2 uv = vDir.xz / max(h + 0.25, 0.05) * 1.5 + vec2(time * 0.08, time * 0.02);
+          float n = noise(uv) * 0.6 + noise(uv * 2.3) * 0.3 + noise(uv * 5.1) * 0.1;
+          c = mix(c, c * 1.6 + vec3(0.05), smoothstep(0.45, 0.8, n) * storm * smoothstep(-0.05, 0.3, h));
+        }
         float s = max(dot(normalize(vDir), sunDir), 0.0);
-        c += vec3(1.0,0.62,0.35) * (pow(s, 600.0) * 4.0 + pow(s, 12.0) * 0.35);
+        c += sunCol * (pow(s, 600.0) * 4.0 + pow(s, 12.0) * 0.35);
+        c += vec3(0.75, 0.8, 1.0) * flash;
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
       }`,
@@ -67,10 +82,8 @@ sky.frustumCulled = false;
 camera.add(sky);
 
 const sunDir = new THREE.Vector3(-0.55, 0.32, -0.77).normalize();
-sky.material.uniforms.sunDir.value.copy(sunDir);
-scene.environment = makeEnvironment(renderer, sky.material);
-scene.environmentIntensity = 0.55;
-scene.add(new THREE.HemisphereLight(0xffd6c8, 0x6a5068, 0.95));
+const hemi = new THREE.HemisphereLight(0xffd6c8, 0x6a5068, 0.95);
+scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffc49a, 2.6);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -80,43 +93,42 @@ sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
 
 // ---------- Mundo ----------
-const level = buildLevel(scene);
 const input = new Input(renderer.domElement);
-const player = new Player(camera, level);
+const player = new Player(camera, null);
 const weapon = new Weapon(camera, scene);
 const effects = new Effects(scene);
 const touch = new TouchControls(input, $('touch-ui'), { onPause: () => game.state === 'playing' && pause() });
 const sound = new Sound();
 const hud = new Hud();
-const nav = new NavField(level);
 const projectiles = new Projectiles(scene);
 const pickups = new Pickups(scene);
 
-addGlows(scene, level.lamps, 0xffb060, 1.8);
-addGlows(scene, level.nests, 0xff8ac0, 3.2);
-const dust = quality.name === 'baja' ? null : new Dust(scene, quality.name === 'alta' ? 500 : 260);
+const dust = quality.name === 'baja' ? null : new Dust(scene, quality.name === 'alta' ? 700 : 360);
 
-const LEVEL_PICKUPS = [
-  ['health', -34, -1], ['ammo', -29, -2], ['ammo', 34, -4], ['health', 29, -5], ['ammo', 2, -39],
-  ['health', 0, 2], ['ammo', -2, 2], ['health', -44, 44], ['ammo', 44, -44], ['ammo', 20, 30], ['health', -20, -40],
+// ---------- Misiones ----------
+export const MISSIONS = [
+  { id: 'salina', name: 'Operación Salmuera', where: 'La salina al atardecer', build: buildSalina, Mission },
+  { id: 'refineria', name: 'Tormenta en la Refinería', where: 'La refinería, de noche y en plena tormenta de sal', build: buildRefineria, Mission: StormMission },
 ];
 
 const game = {
   state: 'menu', // menu | playing | paused | dead | won
   touchMode: null,
-  scene, camera, level, player, weapon, effects, sound, input, hud, nav, projectiles, pickups, quality,
+  scene, camera, level: null, player, weapon, effects, sound, input, hud, nav: null, projectiles, pickups, quality,
+  missionId: null,
   enemies: [],
   difficulty: 1,
   stats: null,
   get targets() {
-    const t = this.enemies;
+    let t = this.enemies;
     const b = this.mission.boss;
-    return b && b.active ? t.concat(b.parts) : t;
+    if (b && b.active) t = t.concat(b.parts);
+    const extra = this.mission.targets?.();
+    return extra && extra.length ? t.concat(extra) : t;
   },
   score(n) { this.stats.score += n; },
   spawnEnemy(kind, pos, { hunt = false, patrolForever = false } = {}) {
-    const lvl = this.mission.phase === 'valves' ? 1 + this.mission.valvesDone * 0.5 : { defend: 2.5, boss: 3, extract: 3.5 }[this.mission.phase] ?? 1;
-    const e = new Enemy(kind, this, lvl);
+    const e = new Enemy(kind, this, this.mission.enemyLevel());
     e.spawn(pos);
     if (patrolForever) e.patrolTime = Infinity;
     else if (hunt) e.patrolTime = 0.6 + Math.random() * 1.2;
@@ -143,9 +155,51 @@ const game = {
   onBossKilled() { this.mission.onBossKilled(); },
   victory() { endGame(true); },
 };
-const mission = new Mission(game);
-game.mission = mission;
-game.onBossKilled = () => mission.onBossKilled();
+
+// Atmósfera: cielo, niebla, luces, entorno y polvo según la misión
+let atmos = null;
+function applyAtmosphere(a) {
+  atmos = a;
+  const u = sky.material.uniforms;
+  for (const k of ['top', 'mid', 'hor', 'below', 'sunCol']) u[k].value.setRGB(...a.sky[k]); // valores lineales
+  u.storm.value = a.storm ? 1 : 0;
+  sunDir.set(...a.sunDir).normalize();
+  u.sunDir.value.copy(sunDir);
+  scene.fog.color.set(a.fog);
+  scene.fog.near = a.fogNear;
+  scene.background = scene.fog.color;
+  hemi.color.set(a.hemi[0]); hemi.groundColor.set(a.hemi[1]); hemi.intensity = a.hemi[2];
+  sun.color.set(a.sun[0]); sun.intensity = a.sun[1];
+  renderer.toneMappingExposure = a.exposure ?? 1.05;
+  scene.environment?.dispose?.();
+  scene.environment = makeEnvironment(renderer, sky.material);
+  scene.environmentIntensity = a.envIntensity ?? 0.55;
+  dust?.configure(a.dust);
+  applyQuality();
+}
+
+function loadMission(id) {
+  if (game.missionId === id) return;
+  const def = MISSIONS.find(m => m.id === id) || MISSIONS[0];
+  // limpiar la misión anterior
+  game.mission?.dispose?.();
+  for (const e of game.enemies) scene.remove(e.group);
+  game.enemies = [];
+  if (game.level) {
+    for (const o of game.level.objects) { scene.remove(o); o.traverse?.(c => { c.geometry?.dispose?.(); }); }
+  }
+  const level = def.build(scene, quality);
+  level.objects.push(addGlows(scene, level.lamps, level.lampColor ?? 0xffb060, 1.8));
+  level.objects.push(addGlows(scene, level.nests, level.nestColor ?? 0xff8ac0, 3.2));
+  game.level = level;
+  player.level = level;
+  game.nav = new NavField(level);
+  game.missionId = def.id;
+  game.missionDef = def;
+  game.mission = new def.Mission(game);
+  applyAtmosphere(level.atmos);
+  $('boss-name').textContent = game.mission.bossName || '';
+}
 
 player.onJump = () => sound.jump();
 player.onLand = v => sound.land(v);
@@ -176,13 +230,14 @@ function applyQuality() {
   sun.castShadow = quality.shadows;
   if (sun.shadow.map && sun.shadow.mapSize.x !== quality.shadowMap) { sun.shadow.map.dispose(); sun.shadow.map = null; }
   sun.shadow.mapSize.set(quality.shadowMap, quality.shadowMap);
-  level.mesh.castShadow = quality.shadows;
+  if (game.level) game.level.mesh.castShadow = quality.shadows;
   for (const e of game.enemies) e.body.castShadow = quality.enemyShadows;
   effects.scale = quality.particles;
-  scene.fog.far = quality.fogFar;
+  scene.fog.far = Math.min(quality.fogFar, atmos?.fogFar ?? 999);
+  camera.far = scene.fog.far + 40; camera.updateProjectionMatrix();
   $('set-note').textContent = `Calidad actual: ${quality.name} · resolución ${renderScale.toFixed(2)}x`;
 }
-applyQuality();
+loadMission(new URLSearchParams(location.search).get('mision') === '2' ? 'refineria' : 'salina');
 
 // ---------- Ajustes ----------
 function applySettings() {
@@ -298,7 +353,8 @@ function dynamicResolution(dt) {
 document.addEventListener('visibilitychange', () => { if (document.hidden && game.state === 'playing') pause(); });
 
 // ---------- Flujo de partida ----------
-function newGame() {
+function newGame(missionId = game.missionId) {
+  loadMission(missionId);
   for (const e of game.enemies) scene.remove(e.group);
   game.enemies = [];
   projectiles.clear();
@@ -308,10 +364,8 @@ function newGame() {
   player.reset();
   weapon.reset();
   game.stats = { score: 0, kills: 0, shots: 0, hits: 0, time: 0, damageTaken: 0 };
-  for (const [k, x, z] of LEVEL_PICKUPS) pickups.spawn(k, new THREE.Vector3(x, 0, z), { fixed: true });
-  // el botiquín y la munición de la plataforma central están arriba
-  for (const it of pickups.items) if (Math.abs(it.group.position.x) < 4 && Math.abs(it.group.position.z) < 4) it.group.position.y = 3;
-  mission.reset();
+  for (const [k, x, y, z] of game.level.pickups) pickups.spawn(k, new THREE.Vector3(x, y, z), { fixed: true });
+  game.mission.reset();
   game.started = true;
 }
 
@@ -357,13 +411,33 @@ async function enterPlay() {
 
 function startPlaying() {
   game.state = 'playing';
+  $('missions').classList.add('hidden');
   weapon.view.visible = true;
   overlay.classList.add('hidden');
   hud.show(true);
 }
 
+// Selector de misión (en el menú y en la pantalla de resultados)
+const PROGRESS_KEY = 'salinar.progress';
+const progress = JSON.parse(localStorage.getItem(PROGRESS_KEY) || '{}');
+let selectedMission = game.missionId;
+function renderMissions() {
+  const box = $('missions');
+  const show = game.state === 'menu' || game.state === 'dead' || game.state === 'won';
+  box.classList.toggle('hidden', !show);
+  if (!show) return;
+  box.innerHTML = MISSIONS.map((m, i) => `<button class="mission${m.id === selectedMission ? ' sel' : ''}" data-id="${m.id}">
+    <b>${i + 1}. ${m.name}${progress[m.id]?.won ? ' <span class="done">✓</span>' : ''}</b><small>${m.where}</small></button>`).join('');
+  box.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    selectedMission = b.dataset.id;
+    if (game.state === 'menu') loadMission(selectedMission); // vista previa de la zona
+    renderMissions();
+  }));
+}
+renderMissions();
+
 btnPlay.addEventListener('click', () => {
-  if (!game.started || game.state === 'dead' || game.state === 'won') newGame();
+  if (!game.started || game.state === 'dead' || game.state === 'won' || selectedMission !== game.missionId) newGame(selectedMission);
   enterPlay();
 });
 btnRestart.addEventListener('click', () => { newGame(); enterPlay(); });
@@ -378,7 +452,7 @@ function pause() {
   hud.show(false);
   touch.reset();
   if (!game.touchMode) input.unlock();
-  setOverlay({ title: 'PAUSA', sub: mission.objectiveText().title, play: 'Continuar', restart: true });
+  setOverlay({ title: 'PAUSA', sub: `${game.missionDef.name} · ${game.mission.objectiveText().title}`, play: 'Continuar', restart: true });
   overlay.classList.remove('hidden');
 }
 game.pause = pause;
@@ -392,7 +466,7 @@ function endGame(won) {
   if (won) s.score += Math.max(0, Math.round(3000 - s.time * 5)) + Math.round(player.health * 10);
   const acc = s.shots ? Math.round((s.hits / s.shots) * 100) : 0;
   const t = Math.floor(s.time);
-  const phaseName = { valves: 'Válvulas', defend: 'Defensa', boss: 'Corazón de Salmuera', extract: 'Extracción', done: 'Completa' }[mission.phase];
+  const phaseName = game.mission.phaseName();
   const rank = won ? (s.time < 420 && acc > 45 ? 'Rango: Cristal Puro' : s.time < 600 ? 'Rango: Salinero Veterano' : 'Rango: Superviviente') : `Caíste en la fase: ${phaseName}`;
   const best = JSON.parse(localStorage.getItem(BEST_KEY) || 'null');
   const isBest = !best || s.score > best.score;
@@ -400,7 +474,7 @@ function endGame(won) {
   setOverlay({
     cls: won ? 'win' : 'lose',
     title: won ? 'EXTRAÍDO' : 'DISUELTO',
-    sub: won ? 'La salina vuelve a bombear. Los Cristálidos se resquebrajan.' : 'La sal reclama otra silueta.',
+    sub: won ? game.mission.winText : 'La sal reclama otra silueta.',
     play: won ? 'Jugar otra vez' : 'Reintentar',
     restart: false,
     results: `
@@ -411,6 +485,13 @@ function endGame(won) {
       <div class="rank">${rank}</div>`,
   });
   showBest();
+  if (won) {
+    progress[game.missionId] = { won: true, best: Math.max(progress[game.missionId]?.best || 0, s.score) };
+    localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
+    const i = MISSIONS.findIndex(m => m.id === game.missionId);
+    if (MISSIONS[i + 1]) { selectedMission = MISSIONS[i + 1].id; btnPlay.textContent = 'Siguiente misión'; }
+  }
+  renderMissions();
   overlay.classList.remove('hidden');
   hud.show(false);
 }
@@ -432,20 +513,20 @@ function frame(time) {
     navT -= dt;
     if (navT <= 0) {
       navT = 0.25;
-      const pl = level.platform, P = player.pos;
+      const pl = game.level.platform, P = player.pos;
       navTargets.length = 0;
-      if (P.y > pl.y - 0.6 && P.x > pl.minX - 0.3 && P.x < pl.maxX + 0.3 && P.z > pl.minZ - 0.3 && P.z < pl.maxZ + 0.3) {
-        for (const r of level.ramps) navTargets.push(r.bottom);
+      if (pl && P.y > pl.y - 0.6 && P.x > pl.minX - 0.3 && P.x < pl.maxX + 0.3 && P.z > pl.minZ - 0.3 && P.z < pl.maxZ + 0.3) {
+        for (const r of game.level.ramps) navTargets.push(r.bottom);
       } else navTargets.push(P);
-      nav.compute(navTargets);
+      game.nav.compute(navTargets);
     }
     for (const e of game.enemies) e.update(dt);
     game.enemies = game.enemies.filter(e => !e.removed);
     projectiles.update(dt, game);
     pickups.update(dt, game);
-    mission.update(dt, input);
+    game.mission.update(dt, input);
     hud.update(dt, game);
-    if (game.touchMode) touch.update(!!mission.useTarget);
+    if (game.touchMode) touch.update(!!game.mission.useTarget);
   } else {
     input.consumeLook();
     if (game.state === 'dead') { player.update(dt, input, 0); for (const e of game.enemies) e.update(dt); }
@@ -459,11 +540,31 @@ function frame(time) {
   input.endFrame();
   renderer.render(scene, camera);
 }
+// Relámpagos de la tormenta: destello del cielo y la luz ambiente, trueno con retraso
+let boltT = 4, boltFlash = 0;
+function updateStorm(dt) {
+  const u = sky.material.uniforms;
+  if (!atmos?.storm) { u.flash.value = 0; return; }
+  boltT -= dt;
+  if (boltT <= 0) {
+    boltT = 5 + Math.random() * 9;
+    boltFlash = 1;
+    const dist = Math.random();
+    setTimeout(() => sound.thunder?.(1 - dist * 0.6), 300 + dist * 1800);
+  }
+  boltFlash = Math.max(0, boltFlash - dt * 4);
+  const f = boltFlash > 0.5 ? boltFlash : boltFlash * (Math.sin(performance.now() * 0.05) > 0 ? 1 : 0.3);
+  u.flash.value = f * 0.9;
+  hemi.intensity = atmos.hemi[2] + f * 2.2;
+}
+
 // Ambiente: polvo, música según la fase, pasos, latido y cámara del menú
 let lastStep = 0, beatT = 0;
 function ambience(dt, time) {
   dust?.update(dt, player.pos);
-  const phaseI = { valves: 0.5, defend: 1, boss: 1, extract: 0.9, done: 0.3 }[mission.phase] ?? 0.2;
+  const phaseI = game.mission.intensity();
+  sky.material.uniforms.time.value = (time || 0) * 0.001;
+  updateStorm(dt);
   sound.setIntensity(game.state === 'playing' ? phaseI : game.state === 'dead' ? 0 : 0.2);
   if (game.state === 'playing' && player.alive) {
     const stepIdx = Math.floor(player.bobT / Math.PI);

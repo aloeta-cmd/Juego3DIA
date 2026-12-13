@@ -33,18 +33,30 @@ export class Dust {
       color: 0xfff0e6, size: 0.06, transparent: true, opacity: 0.55, depthWrite: false, sizeAttenuation: true,
     }));
     this.points.frustumCulled = false;
+    this.wind = [1, 0, 1];
     scene.add(this.points);
+  }
+
+  /** Viento, tamaño y color según la misión. fraction: parte de las partículas visibles. */
+  configure(cfg) {
+    this.wind = cfg.wind;
+    this.points.material.size = cfg.size;
+    this.points.material.color.set(cfg.color);
+    this.points.material.opacity = cfg.opacity;
+    this.active = Math.round(this.count * (cfg.fraction ?? 1));
+    this.points.geometry.setDrawRange(0, this.active);
   }
 
   update(dt, center) {
     const p = this.points.geometry.attributes.position;
     const a = p.array, v = this.vel;
     const t = performance.now() * 0.001;
-    for (let i = 0; i < this.count; i++) {
+    for (let i = 0; i < (this.active ?? this.count); i++) {
       const k = i * 3;
-      a[k] += (v[k] + Math.sin(t + i) * 0.2) * dt;
-      a[k + 1] += v[k + 1] * dt;
-      a[k + 2] += v[k + 2] * dt;
+      const w = this.wind;
+      a[k] += (v[k] * w[0] + Math.sin(t + i) * 0.2) * dt;
+      a[k + 1] += (v[k + 1] + w[1]) * dt;
+      a[k + 2] += v[k + 2] * w[2] * dt + Math.cos(t * 0.7 + i) * 0.1 * dt;
       // envolver alrededor del jugador
       let dx = a[k] - center.x, dz = a[k + 2] - center.z;
       if (dx > 20) a[k] -= 40; else if (dx < -20) a[k] += 40;

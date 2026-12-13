@@ -97,6 +97,13 @@ export class Sound {
     for (let i = 0; i < 5; i++) this._tone(0.4, { type: 'triangle', freq: 2200 + i * 500 + Math.random() * 300, freqEnd: 900, gain: 0.05 * vol, delay: 0.05 + i * 0.03 });
   }
 
+  thunder(vol = 1) {
+    if (!this.ctx) return;
+    this._noise(2.2, { type: 'lowpass', freq: 600, freqEnd: 60, gain: 0.5 * vol, attack: 0.05 });
+    this._noise(0.4, { type: 'lowpass', freq: 2000, freqEnd: 300, gain: 0.25 * vol });
+    this._tone(1.5, { type: 'sine', freq: 50, freqEnd: 25, gain: 0.4 * vol, delay: 0.1 });
+  }
+
   weaponSwitch() {
     if (!this.ctx) return;
     this._noise(0.05, { freq: 2600, q: 5, gain: 0.2 });

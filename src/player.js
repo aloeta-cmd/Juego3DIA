@@ -23,7 +23,7 @@ export class Player {
   }
 
   reset() {
-    this.pos.copy(this.level.playerStart);
+    if (this.level) this.pos.copy(this.level.playerStart);
     this.vel.set(0, 0, 0);
     this.yaw = 0; this.pitch = 0; this.kickPitch = 0; this.kickYaw = 0;
     this.health = this.maxHealth;

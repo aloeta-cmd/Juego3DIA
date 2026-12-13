@@ -19,12 +19,24 @@ WASD moverse · Ratón apuntar · Clic disparar · Espacio saltar · Shift corre
 
 Se detecta solo (pantalla táctil o primer toque): joystick izquierdo para moverse, arrastrar en la mitad derecha para apuntar, botones de disparo (mantener = automático), salto, recarga, sprint (o empujar el joystick a fondo) y Usar. Asistencia de apuntado suave, pantalla completa al tocar Jugar, aviso para girar a horizontal, calidad automática con resolución dinámica y ajustes (calidad, sensibilidad, volumen, FPS).
 
-## Misión: Operación Salmuera
+## Misiones
+
+Se eligen en el menú; al completar una se sugiere la siguiente.
+
+### 1. Operación Salmuera (la salina al atardecer)
 
 1. Activa las 3 válvulas de bombeo de las naves (mantén E).
 2. Defiende la estación de bombeo central mientras carga.
 3. Destruye el Corazón de Salmuera: primero sus 4 cristales escudo, luego el núcleo.
 4. Llega a la extracción del sur.
+
+### 2. Tormenta en la Refinería (de noche, tormenta de sal)
+
+1. Recupera 4 celdas de tormenta (poca visibilidad, relámpagos).
+2. Destruye las 3 colmenas de cristal, que generan Esquirlas.
+3. Sube a la torre y enciende el faro; resiste mientras parte la tormenta.
+4. Derrota al **Coloso de Sal**: salta su onda de choque, esquiva sus rocas, rompe sus 3 ampollas y luego el núcleo.
+5. Escapa por el portón norte.
 
 Armas: **Fusil Ámbar** (automático), **Rociadora de Sal** (escopeta de corto alcance) y **Lanzacargas Cristalino** (cargas que estallan en área; se consigue al activar la segunda válvula). Cada una tiene su munición; los paquetes de munición rellenan todas.
 

@@ -35,6 +35,26 @@ export class Mission {
     game.scene.add(this.beam, this.zoneRing, this.extractRing);
   }
 
+  get bossName() { return 'CORAZÓN DE SALMUERA'; }
+  get winText() { return 'La salina vuelve a bombear. Los Cristálidos se resquebrajan.'; }
+
+  enemyLevel() {
+    return this.phase === 'valves' ? 1 + this.valvesDone * 0.5 : { defend: 2.5, boss: 3, extract: 3.5 }[this.phase] ?? 1;
+  }
+
+  phaseName() {
+    return { valves: 'Válvulas', defend: 'Defensa', boss: 'Corazón de Salmuera', extract: 'Extracción', done: 'Completa' }[this.phase];
+  }
+
+  intensity() { return { valves: 0.5, defend: 1, boss: 1, extract: 0.9, done: 0.3 }[this.phase] ?? 0.2; }
+
+  dispose() {
+    const s = this.game.scene;
+    for (const v of this.valveObjs) s.remove(v.group);
+    s.remove(this.beam, this.zoneRing, this.extractRing);
+    if (this.boss) s.remove(this.boss.group);
+  }
+
   buildValve(v) {
     const g = new THREE.Group();
     const metal = new THREE.MeshStandardMaterial({ color: 0x5d6470, roughness: 0.6, metalness: 0.4, flatShading: true });
