@@ -1,0 +1,74 @@
+# Changelog
+
+Todas las versiones de Salinar. Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versionado semántico.
+
+## [1.3.0] — 2026-12-13 · Escalable
+
+### Añadido
+
+- Contenido como datos en `src/content/` (enemigos, armas, misiones, tablas de aparición, progresión, logros, historia, créditos y traducción al inglés) con validación de esquema propia y reglas cruzadas.
+- Registro de misiones con carga diferida: un fragmento por misión (`src/missions/<id>/index.js`) y postprocesado bajo demanda.
+- Pruebas unitarias con Vitest (física, campo de flujo, niveles, i18n, progresión, logros, esquemas) y prueba de humo de extremo a extremo con Playwright.
+- CI en cada PR (`.github/workflows/ci.yml`): lint, formato, pruebas, build, presupuesto de bundle y humo. El despliegue también ejecuta lint, pruebas y presupuesto.
+- ESLint y Prettier; presupuesto de bundle (`npm run budget`); `docs/ARQUITECTURA.md`.
+
+### Cambiado
+
+- Código reorganizado en `src/engine/` (motor) y `src/missions/` (contenido jugable).
+- La barra de objetivo de Oleadas infinitas muestra el progreso real de la oleada.
+
+### Corregido
+
+- Con carga asíncrona, la misión elegida al arrancar quedaba vacía y se saltaba la historia inicial.
+
+## [1.2.0] — 2026-12-13
+
+- Idioma español/inglés (automático según el navegador) y pantalla visual de controles (teclado, mando, táctil).
+
+## [1.1.0] — 2026-12-13
+
+- 17 logros, estadísticas totales y modo foto con cámara libre.
+
+## [1.0.1] — 2026-12-13
+
+- Correcciones de la caza de errores: puntos de aparición y botín dentro de la geometría, enemigos atascados en rendijas, guardados dañados.
+
+## [1.0.0] — 2026-12-13
+
+- Misión final «El Corazón Primordial» con la Soberana de Sal, historia con ilustraciones, créditos, campaña desbloqueable y modo Oleadas infinitas.
+
+## [0.9.0]
+
+- Esquirlas como moneda, Taller con mejoras de arma y ventajas pasivas.
+
+## [0.8.0]
+
+- Misión 3 «Cavernas de Salmuera», gancho de cristal y la Geoda Madre.
+
+## [0.7.0]
+
+- Postprocesado según calidad, muertes y golpes más vistosos, números de daño, casquillos.
+
+## [0.6.0]
+
+- Dificultad, récords por misión, soporte de mando y opciones de accesibilidad.
+
+## [0.5.0]
+
+- Misión 2 «Tormenta en la Refinería» y el Coloso de Sal; selector de misión.
+
+## [0.4.0]
+
+- Rociadora de Sal, Lanzacargas Cristalino y el enemigo Espejismo.
+
+## [0.3.0]
+
+- Agacharse, ajustes de balance y munición para el jefe.
+
+## [0.2.0]
+
+- Enemigos con IA, misión «Operación Salmuera», HUD, recompensas y soporte móvil.
+
+## [0.1.0]
+
+- Base jugable: movimiento FPS, colisiones, Fusil Ámbar, PWA instalable y despliegue en GitHub Pages.

@@ -1,0 +1,167 @@
+{
+  "salina": {
+    "valves": {
+      "maxAlive": [5, 7, 9],
+      "interval": 4.5,
+      "mix": {
+        "esquirla": 0.7,
+        "prisma": 0.3,
+        "monolito": 0
+      }
+    },
+    "defend": {
+      "maxAlive": [10],
+      "interval": 2.3,
+      "mix": {
+        "esquirla": 0.45,
+        "prisma": 0.22,
+        "monolito": 0.18,
+        "espejismo": 0.15
+      }
+    },
+    "boss": {
+      "maxAlive": [4],
+      "interval": 6,
+      "mix": {
+        "esquirla": 0.45,
+        "prisma": 0.3,
+        "monolito": 0.1,
+        "espejismo": 0.15
+      }
+    },
+    "extract": {
+      "maxAlive": [10],
+      "interval": 2.2,
+      "mix": {
+        "esquirla": 0.5,
+        "prisma": 0.15,
+        "monolito": 0.2,
+        "espejismo": 0.15
+      }
+    }
+  },
+  "refineria": {
+    "cells": {
+      "maxAlive": [5, 6, 7, 8],
+      "interval": 4,
+      "mix": {
+        "esquirla": 0.55,
+        "prisma": 0.2,
+        "espejismo": 0.25
+      }
+    },
+    "hives": {
+      "maxAlive": [7],
+      "interval": 4.5,
+      "mix": {
+        "esquirla": 0.5,
+        "prisma": 0.25,
+        "monolito": 0.1,
+        "espejismo": 0.15
+      }
+    },
+    "beacon": {
+      "maxAlive": [8],
+      "interval": 3,
+      "mix": {
+        "esquirla": 0.5,
+        "prisma": 0.25,
+        "espejismo": 0.25
+      }
+    },
+    "survive": {
+      "maxAlive": [11],
+      "interval": 1.9,
+      "mix": {
+        "esquirla": 0.45,
+        "prisma": 0.2,
+        "monolito": 0.15,
+        "espejismo": 0.2
+      }
+    },
+    "boss": {
+      "maxAlive": [3],
+      "interval": 7,
+      "mix": {
+        "esquirla": 0.6,
+        "espejismo": 0.4
+      }
+    },
+    "extract": {
+      "maxAlive": [10],
+      "interval": 2,
+      "mix": {
+        "esquirla": 0.5,
+        "prisma": 0.15,
+        "monolito": 0.15,
+        "espejismo": 0.2
+      }
+    }
+  },
+  "cavernas": {
+    "echoes": {
+      "maxAlive": [5, 6, 7, 8],
+      "interval": 4.5,
+      "mix": {
+        "esquirla": 0.45,
+        "prisma": 0.35,
+        "espejismo": 0.2
+      }
+    },
+    "drain": {
+      "maxAlive": [8],
+      "interval": 3.5,
+      "mix": {
+        "esquirla": 0.4,
+        "prisma": 0.35,
+        "monolito": 0.1,
+        "espejismo": 0.15
+      }
+    },
+    "boss": {
+      "maxAlive": [3],
+      "interval": 8,
+      "mix": {
+        "prisma": 0.6,
+        "esquirla": 0.4
+      }
+    },
+    "extract": {
+      "maxAlive": [9],
+      "interval": 2.2,
+      "mix": {
+        "esquirla": 0.45,
+        "prisma": 0.3,
+        "espejismo": 0.25
+      }
+    }
+  },
+  "nucleo": {
+    "seals": {
+      "maxAlive": [6, 7, 8, 9],
+      "interval": 3.5,
+      "mix": {
+        "esquirla": 0.4,
+        "prisma": 0.25,
+        "monolito": 0.15,
+        "espejismo": 0.2
+      }
+    },
+    "boss": {
+      "maxAlive": [3],
+      "interval": 9,
+      "mix": {
+        "esquirla": 0.7,
+        "prisma": 0.3
+      }
+    },
+    "escape": {
+      "maxAlive": [6],
+      "interval": 3,
+      "mix": {
+        "esquirla": 0.7,
+        "espejismo": 0.3
+      }
+    }
+  }
+}

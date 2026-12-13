@@ -1,0 +1,19 @@
+[
+  { "id": "primera", "name": "Primera grieta", "desc": "Rompe tu primer Cristálido", "stat": "kills", "goal": 1 },
+  { "id": "cien", "name": "Centenar", "desc": "100 bajas en total", "stat": "kills", "goal": 100 },
+  { "id": "mil", "name": "Picadora de sal", "desc": "1000 bajas en total", "stat": "kills", "goal": 1000 },
+  { "id": "critico", "name": "Al núcleo", "desc": "100 impactos críticos", "stat": "crits", "goal": 100 },
+  { "id": "racimo", "name": "Racimo", "desc": "Rompe 3 enemigos con una sola carga cristalina", "stat": "bestBlast", "goal": 3 },
+  { "id": "salina", "name": "Bombas en marcha", "desc": "Completa «Operación Salmuera»", "stat": "won.salina", "goal": 1 },
+  { "id": "refineria", "name": "Ojo de la tormenta", "desc": "Completa «Tormenta en la Refinería»", "stat": "won.refineria", "goal": 1 },
+  { "id": "cavernas", "name": "Eco apagado", "desc": "Completa «Cavernas de Salmuera»", "stat": "won.cavernas", "goal": 1 },
+  { "id": "campana", "name": "Corazón roto", "desc": "Termina la campaña", "stat": "won.nucleo", "goal": 1 },
+  { "id": "dificil", "name": "Sal gruesa", "desc": "Completa una misión en Difícil", "stat": "hardWins", "goal": 1 },
+  { "id": "intacto", "name": "Casi sin rasguños", "desc": "Completa una misión recibiendo menos de 50 de daño", "stat": "cleanWins", "goal": 1 },
+  { "id": "pulso", "name": "Pulso firme", "desc": "Completa una misión con un 60% de precisión", "stat": "sharpWins", "goal": 1 },
+  { "id": "veloz", "name": "Contrarreloj", "desc": "Completa «Operación Salmuera» en menos de 6 minutos", "stat": "fastSalina", "goal": 1 },
+  { "id": "marea", "name": "Marea alta", "desc": "Llega a la oleada 10 en Oleadas infinitas", "stat": "bestWave", "goal": 10 },
+  { "id": "trapecio", "name": "Trapecista", "desc": "Usa el gancho de cristal 25 veces", "stat": "grapples", "goal": 25 },
+  { "id": "manitas", "name": "Manitas", "desc": "Compra 10 mejoras o ventajas en el Taller", "stat": "purchases", "goal": 10 },
+  { "id": "cazajefes", "name": "Cazajefes", "desc": "Derrota a los cuatro grandes jefes", "stat": "bosses#", "goal": 4 }
+]

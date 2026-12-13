@@ -3,3 +3,6 @@ node_modules/
 dist/
 .env
 .claude/worktrees/
+test-results/
+playwright-report/
+coverage/

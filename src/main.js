@@ -1,44 +1,44 @@
 import * as THREE from 'three';
 import './style.css';
-import { buildLevel as buildSalina } from './level.js';
-import { buildRefineria } from './refineria.js';
-import { Input } from './input.js';
-import { Player } from './player.js';
-import { Weapon } from './weapon.js';
-import { Effects } from './effects.js';
-import { Sound } from './audio.js';
-import { NavField } from './nav.js';
-import { Enemy, Projectiles, TYPES } from './enemies.js';
-import { Pickups } from './pickups.js';
-import { Mission } from './mission.js';
-import { StormMission } from './mission2.js';
-import { buildCavernas } from './cavernas.js';
-import { CavernMission } from './mission3.js';
-import { Grapple } from './grapple.js';
-import { buildNucleo } from './nucleo.js';
-import { CoreMission } from './mission4.js';
-import { WavesMission } from './waves.js';
-import { STORY, CREDITS, drawArt } from './story.js';
-import { sanitizeLevel, overlapping, findFree } from './levelcheck.js';
-import { Achievements, renderAchievements, ACHIEVEMENTS } from './achievements.js';
-import { setLang, getLang, translateDOM, watchDOM } from './i18n.js';
-import { renderControls } from './controls.js';
+import { Input } from './engine/input.js';
+import { MISSIONS, loadMissionModule, preloadMission } from './missions/index.js';
+import { Player } from './engine/player.js';
+import { Weapon } from './engine/weapon.js';
+import { Effects } from './engine/effects.js';
+import { Sound } from './engine/audio.js';
+import { NavField } from './engine/nav.js';
+import { Enemy, Projectiles, TYPES } from './engine/enemies.js';
+import { Pickups } from './engine/pickups.js';
+import { Grapple } from './engine/grapple.js';
+import { STORY, CREDITS, drawArt } from './engine/story.js';
+import { sanitizeLevel, overlapping, findFree } from './engine/levelcheck.js';
+import { Achievements, renderAchievements, ACHIEVEMENTS } from './engine/achievements.js';
+import { setLang, getLang, translateDOM, watchDOM } from './engine/i18n.js';
+import { renderControls } from './engine/controls.js';
 
 /** Lee JSON del almacenamiento sin romper el juego si está corrupto o bloqueado. */
 function readJSON(key, fallback) {
   try {
     const v = JSON.parse(localStorage.getItem(key) || 'null');
     return v && typeof v === 'object' && !Array.isArray(v) ? v : fallback;
-  } catch { return fallback; }
+  } catch {
+    return fallback;
+  }
 }
-function writeJSON(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* almacenamiento lleno o bloqueado */ } }
-import { loadMeta, saveMeta, hasPerk, renderShop, SHARD_REWARD } from './meta.js';
-import { Hud } from './hud.js';
-import { setupPWA } from './pwa.js';
-import { TouchControls } from './touch.js';
-import { makeEnvironment, Dust, addGlows } from './ambience.js';
-import { Post } from './post.js';
-import { loadSettings, saveSettings, resolveQuality, isTouchDevice, DIFFICULTIES } from './settings.js';
+function writeJSON(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* almacenamiento lleno o bloqueado */
+  }
+}
+import { loadMeta, saveMeta, hasPerk, renderShop, SHARD_REWARD } from './engine/meta.js';
+import { Hud } from './engine/hud.js';
+import { setupPWA } from './engine/pwa.js';
+import { TouchControls } from './engine/touch.js';
+import { makeEnvironment, Dust, addGlows } from './engine/ambience.js';
+import { Post } from './engine/post.js';
+import { loadSettings, saveSettings, resolveQuality, isTouchDevice, DIFFICULTIES } from './engine/settings.js';
 
 const VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev';
 const $ = id => document.getElementById(id);
@@ -69,11 +69,19 @@ scene.add(camera);
 const sky = new THREE.Mesh(
   new THREE.SphereGeometry(300, 24, 12),
   new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
     uniforms: {
-      sunDir: { value: new THREE.Vector3() }, top: { value: new THREE.Color() }, mid: { value: new THREE.Color() },
-      hor: { value: new THREE.Color() }, below: { value: new THREE.Color() }, sunCol: { value: new THREE.Color() },
-      flash: { value: 0 }, time: { value: 0 }, storm: { value: 0 },
+      sunDir: { value: new THREE.Vector3() },
+      top: { value: new THREE.Color() },
+      mid: { value: new THREE.Color() },
+      hor: { value: new THREE.Color() },
+      below: { value: new THREE.Color() },
+      sunCol: { value: new THREE.Color() },
+      flash: { value: 0 },
+      time: { value: 0 },
+      storm: { value: 0 },
     },
     vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = modelViewMatrix * vec4(position,1.); gl_Position = projectionMatrix * p; gl_Position.z = gl_Position.w; }`,
     fragmentShader: `varying vec3 vDir; uniform vec3 sunDir, top, mid, hor, below, sunCol; uniform float flash, time, storm;
@@ -97,7 +105,7 @@ const sky = new THREE.Mesh(
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
       }`,
-  })
+  }),
 );
 sky.renderOrder = -1;
 sky.frustumCulled = false;
@@ -137,18 +145,25 @@ const pickups = new Pickups(scene);
 const dust = quality.name === 'baja' ? null : new Dust(scene, quality.name === 'alta' ? 700 : 360);
 
 // ---------- Misiones ----------
-export const MISSIONS = [
-  { id: 'salina', name: 'Operación Salmuera', where: 'La salina al atardecer', build: buildSalina, Mission },
-  { id: 'refineria', name: 'Tormenta en la Refinería', where: 'La refinería, de noche y en plena tormenta de sal', build: buildRefineria, Mission: StormMission },
-  { id: 'cavernas', name: 'Cavernas de Salmuera', where: 'Bajo la salina: terrazas, agua salada y el gancho de cristal', build: buildCavernas, Mission: CavernMission },
-  { id: 'nucleo', name: 'El Corazón Primordial', where: 'La cámara de cristal vivo. Final de la campaña', build: buildNucleo, Mission: CoreMission },
-  { id: 'oleadas', name: 'Oleadas infinitas', where: 'La salina sin fin: ¿hasta qué oleada llegas?', build: buildSalina, Mission: WavesMission, mode: 'waves' },
-];
+// Metadatos en src/content/missions.json; código cargado bajo demanda (src/missions/index.js).
 
 const game = {
   state: 'menu', // menu | playing | paused | dead | won
   touchMode: null,
-  scene, camera, level: null, player, weapon, grapple, effects, sound, input, hud, nav: null, projectiles, pickups, quality,
+  scene,
+  camera,
+  level: null,
+  player,
+  weapon,
+  grapple,
+  effects,
+  sound,
+  input,
+  hud,
+  nav: null,
+  projectiles,
+  pickups,
+  quality,
   missionId: null,
   enemies: [],
   difficulty: 1,
@@ -160,11 +175,14 @@ const game = {
     const extra = this.mission.targets?.();
     return extra && extra.length ? t.concat(extra) : t;
   },
-  score(n) { this.stats.score += n; },
+  score(n) {
+    this.stats.score += n;
+  },
   spawnEnemy(kind, pos, { hunt = false, patrolForever = false } = {}) {
     const e = new Enemy(kind, this, this.mission.enemyLevel());
     // nunca dentro de la geometría
-    if (!TYPES[kind].flying && overlapping(this.level.boxes, pos, TYPES[kind].radius, TYPES[kind].height)) pos = findFree(this.level.boxes, pos, TYPES[kind].radius, TYPES[kind].height);
+    if (!TYPES[kind].flying && overlapping(this.level.boxes, pos, TYPES[kind].radius, TYPES[kind].height))
+      pos = findFree(this.level.boxes, pos, TYPES[kind].radius, TYPES[kind].height);
     e.spawn(pos);
     if (patrolForever) e.patrolTime = Infinity;
     else if (hunt) e.patrolTime = 0.6 + Math.random() * 1.2;
@@ -176,8 +194,12 @@ const game = {
     hud.hitmarker(killed, crit);
     if (crit) ach.crit();
   },
-  onBlast(kills) { ach.blast(kills); },
-  onGrapple() { ach.grapple(); },
+  onBlast(kills) {
+    ach.blast(kills);
+  },
+  onGrapple() {
+    ach.grapple();
+  },
   onShot() {
     // el disparo se oye: alerta a los Cristálidos cercanos
     for (const e of this.enemies) if (e.alive && e.state === 'patrol' && e.pos.distanceTo(player.pos) < 26) e.alert();
@@ -195,8 +217,15 @@ const game = {
     if (r < needHp) pickups.spawn('health', e.pos.clone().setY(Math.max(0, e.cfg.flying ? 0 : e.pos.y)));
     else if (r < needHp + e.cfg.drop * 0.6 * loot) pickups.spawn('ammo', e.pos.clone().setY(Math.max(0, e.cfg.flying ? 0 : e.pos.y)));
   },
-  onBossKilled() { this.stats.shards += 60; hud.toast('+60 ◆ esquirlas', 'good', 2); ach.boss(this.mission.bossName); this.mission.onBossKilled(); },
-  victory() { endGame(true); },
+  onBossKilled() {
+    this.stats.shards += 60;
+    hud.toast('+60 ◆ esquirlas', 'good', 2);
+    ach.boss(this.mission.bossName);
+    this.mission.onBossKilled();
+  },
+  victory() {
+    endGame(true);
+  },
 };
 
 // Atmósfera: cielo, niebla, luces, entorno y polvo según la misión
@@ -211,8 +240,11 @@ function applyAtmosphere(a) {
   scene.fog.color.set(a.fog);
   scene.fog.near = a.fogNear;
   scene.background = scene.fog.color;
-  hemi.color.set(a.hemi[0]); hemi.groundColor.set(a.hemi[1]); hemi.intensity = a.hemi[2];
-  sun.color.set(a.sun[0]); sun.intensity = a.sun[1];
+  hemi.color.set(a.hemi[0]);
+  hemi.groundColor.set(a.hemi[1]);
+  hemi.intensity = a.hemi[2];
+  sun.color.set(a.sun[0]);
+  sun.intensity = a.sun[1];
   renderer.toneMappingExposure = a.exposure ?? 1.05;
   scene.environment?.dispose?.();
   scene.environment = makeEnvironment(renderer, sky.material);
@@ -222,17 +254,26 @@ function applyAtmosphere(a) {
   post.setGrade(a.grade || {});
 }
 
-function loadMission(id) {
+let loadToken = 0;
+async function loadMission(id) {
   if (game.missionId === id) return;
   const def = MISSIONS.find(m => m.id === id) || MISSIONS[0];
+  const token = ++loadToken;
+  const mod = await loadMissionModule(def.id);
+  if (token !== loadToken || game.missionId === def.id) return; // otra carga más reciente ganó
   // limpiar la misión anterior
   game.mission?.dispose?.();
   for (const e of game.enemies) scene.remove(e.group);
   game.enemies = [];
   if (game.level) {
-    for (const o of game.level.objects) { scene.remove(o); o.traverse?.(c => { c.geometry?.dispose?.(); }); }
+    for (const o of game.level.objects) {
+      scene.remove(o);
+      o.traverse?.(c => {
+        c.geometry?.dispose?.();
+      });
+    }
   }
-  const level = def.build(scene, quality);
+  const level = mod.build(scene, quality);
   sanitizeLevel(level);
   level.objects.push(addGlows(scene, level.lamps, level.lampColor ?? 0xffb060, 1.8));
   level.objects.push(addGlows(scene, level.nests, level.nestColor ?? 0xff8ac0, 3.2));
@@ -243,7 +284,7 @@ function loadMission(id) {
   game.missionDef = def;
   grapple.setAnchors(level.anchors);
   touch.setGrapple?.(grapple.enabled);
-  game.mission = new def.Mission(game);
+  game.mission = new mod.Mission(game);
   applyAtmosphere(level.atmos);
   $('boss-name').textContent = game.mission.bossName || '';
 }
@@ -256,7 +297,8 @@ player.onDamage = (amount, from) => {
   game.stats.damageTaken += amount;
   let angle = null;
   if (from) {
-    const dx = from.x - player.pos.x, dz = from.z - player.pos.z;
+    const dx = from.x - player.pos.x,
+      dz = from.z - player.pos.z;
     // ángulo relativo a la vista: 0 = delante, positivo = derecha
     angle = Math.atan2(dx, -dz) + player.yaw;
     angle = Math.atan2(Math.sin(angle), Math.cos(angle));
@@ -275,7 +317,10 @@ function applyQuality() {
   renderer.setPixelRatio(renderScale);
   renderer.setSize(innerWidth, innerHeight);
   sun.castShadow = quality.shadows;
-  if (sun.shadow.map && sun.shadow.mapSize.x !== quality.shadowMap) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+  if (sun.shadow.map && sun.shadow.mapSize.x !== quality.shadowMap) {
+    sun.shadow.map.dispose();
+    sun.shadow.map = null;
+  }
   sun.shadow.mapSize.set(quality.shadowMap, quality.shadowMap);
   if (game.level) game.level.mesh.castShadow = quality.shadows;
   for (const e of game.enemies) e.body.castShadow = quality.enemyShadows;
@@ -283,16 +328,19 @@ function applyQuality() {
   post.setMode(quality.name);
   if (atmos?.grade) post.setGrade(atmos.grade);
   scene.fog.far = Math.min(quality.fogFar, atmos?.fogFar ?? 999);
-  camera.far = scene.fog.far + 40; camera.updateProjectionMatrix();
+  camera.far = scene.fog.far + 40;
+  camera.updateProjectionMatrix();
   $('set-note').textContent = `Calidad actual: ${quality.name} · resolución ${renderScale.toFixed(2)}x`;
 }
-loadMission(MISSIONS[Math.max(0, Math.min(MISSIONS.length - 1, (+new URLSearchParams(location.search).get('mision') || 1) - 1))].id);
+const INITIAL_MISSION = MISSIONS[Math.max(0, Math.min(MISSIONS.length - 1, (+new URLSearchParams(location.search).get('mision') || 1) - 1))].id;
+const firstLoad = loadMission(INITIAL_MISSION);
 
 // ---------- Ajustes ----------
 function applySettings() {
   input.sensitivity = settings.sens;
   input.padSens = settings.padSens;
-  camera.fov = settings.fov; camera.updateProjectionMatrix();
+  camera.fov = settings.fov;
+  camera.updateProjectionMatrix();
   player.motion = settings.reduceMotion ? 0 : 1;
   hud.showDamage = settings.damageNumbers;
   applyLanguage();
@@ -329,7 +377,10 @@ bindSetting('set-cross', 'contrastCrosshair', 'checked');
 bindSetting('set-hud', 'hudScale');
 bindSetting('set-dmgnum', 'damageNumbers', 'checked');
 bindSetting('set-lang', 'lang', 'value', String);
-$('btn-settings').addEventListener('click', () => { $('settings').classList.toggle('hidden'); $('shop').classList.add('hidden'); });
+$('btn-settings').addEventListener('click', () => {
+  $('settings').classList.toggle('hidden');
+  $('shop').classList.add('hidden');
+});
 applySettings();
 
 // ---------- Idioma ----------
@@ -345,11 +396,16 @@ function applyLanguage() {
 }
 
 // ---------- Táctil / móvil ----------
-const HELP_PAD = 'Stick izq. moverse · Stick der. apuntar · RT disparar · A saltar · X recargar (mantener: usar) · B agacharse · Y/LB armas · RB gancho · LT correr · Start pausa';
+const HELP_PAD =
+  'Stick izq. moverse · Stick der. apuntar · RT disparar · A saltar · X recargar (mantener: usar) · B agacharse · Y/LB armas · RB gancho · LT correr · Start pausa';
 function setPadMode(on) {
   if (game.padMode === on) return;
   game.padMode = on;
-  if (on) { setTouchMode(false); $('help').textContent = HELP_PAD; $('reload-hint').textContent = 'X · Recargar'; }
+  if (on) {
+    setTouchMode(false);
+    $('help').textContent = HELP_PAD;
+    $('reload-hint').textContent = 'X · Recargar';
+  }
 }
 input.onPadActive = () => setPadMode(true);
 
@@ -365,12 +421,28 @@ function setTouchMode(on) {
 }
 setTouchMode(isTouchDevice());
 addEventListener('touchstart', () => setTouchMode(true), { passive: true });
-addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') { setTouchMode(false); setPadMode(false); } });
-addEventListener('keydown', e => { if (/^(Key[WASD]|Space|Arrow)/.test(e.code)) { setTouchMode(false); setPadMode(false); } });
+addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse') {
+    setTouchMode(false);
+    setPadMode(false);
+  }
+});
+addEventListener('keydown', e => {
+  if (/^(Key[WASD]|Space|Arrow)/.test(e.code)) {
+    setTouchMode(false);
+    setPadMode(false);
+  }
+});
 // iOS: sin zoom por gestos ni doble toque, sin desplazamiento
 for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, e => e.preventDefault());
 document.addEventListener('dblclick', e => e.preventDefault());
-document.addEventListener('touchmove', e => { if (!e.target.closest('#overlay')) e.preventDefault(); }, { passive: false });
+document.addEventListener(
+  'touchmove',
+  e => {
+    if (!e.target.closest('#overlay')) e.preventDefault();
+  },
+  { passive: false },
+);
 
 function checkOrientation() {
   const portrait = innerHeight > innerWidth;
@@ -383,15 +455,24 @@ async function goFullscreen() {
   try {
     if (!document.fullscreenElement && el.requestFullscreen) await el.requestFullscreen({ navigationUI: 'hide' });
     else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
-  } catch { /* no disponible (iPhone): seguimos igual */ }
-  try { await screen.orientation?.lock?.('landscape'); } catch { /* no soportado */ }
+  } catch {
+    /* no disponible (iPhone): seguimos igual */
+  }
+  try {
+    await screen.orientation?.lock?.('landscape');
+  } catch {
+    /* no soportado */
+  }
 }
 
 // Asistencia de apuntado táctil: frena y atrae suavemente la mira hacia un enemigo cercano al centro.
-const _fwd = new THREE.Vector3(), _to = new THREE.Vector3(), _c = new THREE.Vector3();
+const _fwd = new THREE.Vector3(),
+  _to = new THREE.Vector3(),
+  _c = new THREE.Vector3();
 function aimAssist(dt) {
   camera.getWorldDirection(_fwd);
-  let best = null, bestScore = Infinity;
+  let best = null,
+    bestScore = Infinity;
   for (const t of game.targets) {
     if (!t.alive) continue;
     if (t.mesh) t.mesh.getWorldPosition(_c);
@@ -403,11 +484,15 @@ function aimAssist(dt) {
     const ang = _fwd.angleTo(_to);
     const cone = 0.06 + 0.9 / Math.max(dist, 1); // más ancho de cerca
     if (ang > cone) continue;
-    if (ang < bestScore) { bestScore = ang; best = _c.clone(); }
+    if (ang < bestScore) {
+      bestScore = ang;
+      best = _c.clone();
+    }
   }
   if (!best) return;
   // frena el giro sobre el objetivo
-  input.lookX *= 0.55; input.lookY *= 0.55;
+  input.lookX *= 0.55;
+  input.lookY *= 0.55;
   _to.subVectors(best, camera.position);
   const wantYaw = Math.atan2(-_to.x, -_to.z);
   const wantPitch = Math.atan2(_to.y, Math.hypot(_to.x, _to.z));
@@ -419,25 +504,51 @@ function aimAssist(dt) {
 }
 
 // Resolución dinámica: si baja de ~50 FPS, reduce el render; si sobra, sube.
-let fpsAcc = 0, fpsN = 0, fpsT = 0, slowT = 0, fastT = 0;
+let fpsAcc = 0,
+  fpsN = 0,
+  fpsT = 0,
+  slowT = 0,
+  fastT = 0;
 function dynamicResolution(dt) {
-  fpsAcc += dt; fpsN++; fpsT += dt;
+  fpsAcc += dt;
+  fpsN++;
+  fpsT += dt;
   if (fpsT < 0.5) return;
   const fps = fpsN / fpsAcc;
   fpsAcc = fpsN = fpsT = 0;
   if (settings.showFps) $('fps').textContent = `${Math.round(fps)} FPS · ${renderScale.toFixed(2)}x`;
   if (game.state !== 'playing') return;
-  if (fps < 50) { slowT += 0.5; fastT = 0; } else if (fps > 58) { fastT += 0.5; slowT = 0; } else { slowT = fastT = 0; }
+  if (fps < 50) {
+    slowT += 0.5;
+    fastT = 0;
+  } else if (fps > 58) {
+    fastT += 0.5;
+    slowT = 0;
+  } else {
+    slowT = fastT = 0;
+  }
   const min = game.touchMode ? 0.6 : 0.75;
-  if (slowT >= 2 && renderScale > min) { renderScale = Math.max(min, renderScale - 0.1); renderer.setPixelRatio(renderScale); post.resize(); slowT = 0; }
-  if (fastT >= 6 && renderScale < quality.pixelRatio) { renderScale = Math.min(quality.pixelRatio, renderScale + 0.05); renderer.setPixelRatio(renderScale); post.resize(); fastT = 0; }
+  if (slowT >= 2 && renderScale > min) {
+    renderScale = Math.max(min, renderScale - 0.1);
+    renderer.setPixelRatio(renderScale);
+    post.resize();
+    slowT = 0;
+  }
+  if (fastT >= 6 && renderScale < quality.pixelRatio) {
+    renderScale = Math.min(quality.pixelRatio, renderScale + 0.05);
+    renderer.setPixelRatio(renderScale);
+    post.resize();
+    fastT = 0;
+  }
 }
 
-document.addEventListener('visibilitychange', () => { if (document.hidden && game.state === 'playing') pause(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && game.state === 'playing') pause();
+});
 
 // ---------- Flujo de partida ----------
-function newGame(missionId = game.missionId) {
-  loadMission(missionId);
+async function newGame(missionId = game.missionId) {
+  await loadMission(missionId);
   game.diffId = settings.difficulty;
   game.diff = DIFFICULTIES[game.diffId];
   player.dmgTakenMul = game.diff.dmg;
@@ -468,7 +579,8 @@ document.querySelectorAll('.version').forEach(el => (el.textContent = `v ${VERSI
 const BEST_KEY = 'salinar.best';
 function showBest() {
   const b = readJSON(BEST_KEY, null);
-  $('best').textContent = b && Number.isFinite(b.score) ? `Mejor resultado: ${b.score.toLocaleString('es')} puntos (${b.won ? 'misión cumplida' : 'caído'})` : '';
+  $('best').textContent =
+    b && Number.isFinite(b.score) ? `Mejor resultado: ${b.score.toLocaleString('es')} puntos (${b.won ? 'misión cumplida' : 'caído'})` : '';
 }
 showBest();
 
@@ -489,16 +601,25 @@ async function enterPlay() {
   sound.setMusic(settings.music);
   lockMsg.textContent = '';
   $('settings').classList.add('hidden');
-  if (game.padMode) { startPlaying(); return; }
-  if (game.touchMode) {
-    await goFullscreen();
-    checkOrientation();
-    if (innerHeight > innerWidth) { lockMsg.textContent = 'Gira el teléfono a horizontal y vuelve a tocar Jugar.'; return; }
+  if (game.padMode) {
     startPlaying();
     return;
   }
-  try { await input.lock(); }
-  catch { lockMsg.textContent = 'No se pudo capturar el ratón. Espera un segundo y vuelve a hacer clic.'; }
+  if (game.touchMode) {
+    await goFullscreen();
+    checkOrientation();
+    if (innerHeight > innerWidth) {
+      lockMsg.textContent = 'Gira el teléfono a horizontal y vuelve a tocar Jugar.';
+      return;
+    }
+    startPlaying();
+    return;
+  }
+  try {
+    await input.lock();
+  } catch {
+    lockMsg.textContent = 'No se pudo capturar el ratón. Espera un segundo y vuelve a hacer clic.';
+  }
 }
 
 function startPlaying() {
@@ -515,7 +636,7 @@ function startPlaying() {
 const PROGRESS_KEY = 'salinar.progress';
 const progress = readJSON(PROGRESS_KEY, {});
 for (const k of Object.keys(progress)) if (!progress[k] || typeof progress[k] !== 'object') delete progress[k]; // datos dañados
-let selectedMission = game.missionId;
+let selectedMission = INITIAL_MISSION;
 function renderMissions() {
   const box = $('missions');
   const show = game.state === 'menu' || game.state === 'dead' || game.state === 'won';
@@ -527,12 +648,17 @@ function renderMissions() {
     return `<button class="mission${m.id === selectedMission ? ' sel' : ''}${locked ? ' locked' : ''}${m.mode ? ' mode' : ''}" data-id="${m.id}" ${locked ? 'aria-disabled="true"' : ''}>
     <b>${locked ? '🔒' : num} ${m.name}${progress[m.id]?.won ? ' <span class="done">✓</span>' : ''}</b><small>${locked ? 'Completa la misión anterior para desbloquearla' : m.where}</small>${locked ? '' : recordText(m.id)}</button>`;
   }).join('');
-  box.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
-    if (!isUnlocked(b.dataset.id)) { sound.empty(); return; }
-    selectedMission = b.dataset.id;
-    if (game.state === 'menu') loadMission(selectedMission); // vista previa de la zona
-    renderMissions();
-  }));
+  box.querySelectorAll('button').forEach(b =>
+    b.addEventListener('click', () => {
+      if (!isUnlocked(b.dataset.id)) {
+        sound.empty();
+        return;
+      }
+      selectedMission = b.dataset.id;
+      if (game.state === 'menu') loadMission(selectedMission); // vista previa de la zona
+      renderMissions();
+    }),
+  );
 }
 // la campaña se desbloquea en orden; las oleadas siempre están abiertas
 const DEV_UNLOCK = new URLSearchParams(location.search).has('mision');
@@ -546,7 +672,11 @@ function recordText(id) {
   const r = progress[id]?.records;
   if (!r) return '';
   if (typeof r !== 'object') return '';
-  const parts = Object.entries(r).filter(([d, v]) => DIFFICULTIES[d] && Number.isFinite(v?.best)).map(([d, v]) => `${DIFFICULTIES[d].name}: ${v.best.toLocaleString('es')} pts${v.wave ? ` · oleada ${v.wave}` : ''}${v.time ? ` · ${fmtTime(v.time)}` : ''}`);
+  const parts = Object.entries(r)
+    .filter(([d, v]) => DIFFICULTIES[d] && Number.isFinite(v?.best))
+    .map(
+      ([d, v]) => `${DIFFICULTIES[d].name}: ${v.best.toLocaleString('es')} pts${v.wave ? ` · oleada ${v.wave}` : ''}${v.time ? ` · ${fmtTime(v.time)}` : ''}`,
+    );
   return `<span class="rec">Récords — ${parts.join(' | ')}</span>`;
 }
 const fmtTime = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -555,9 +685,13 @@ function renderDifficulty() {
   const show = game.state === 'menu' || game.state === 'dead' || game.state === 'won';
   $('difficulty').classList.toggle('hidden', !show);
 }
-document.querySelectorAll('#difficulty button').forEach(b => b.addEventListener('click', () => {
-  settings.difficulty = b.dataset.d; saveSettings(settings); renderDifficulty();
-}));
+document.querySelectorAll('#difficulty button').forEach(b =>
+  b.addEventListener('click', () => {
+    settings.difficulty = b.dataset.d;
+    saveSettings(settings);
+    renderDifficulty();
+  }),
+);
 // Taller (mejoras y ventajas)
 const meta = loadMeta();
 game.meta = meta;
@@ -566,20 +700,33 @@ $('btn-shop').addEventListener('click', () => {
   shopEl.classList.toggle('hidden');
   $('settings').classList.add('hidden');
   $('ach').classList.add('hidden');
-  if (!shopEl.classList.contains('hidden')) renderShop(shopEl, meta, kind => { sound.pickup(); renderShopButton(); if (kind === 'buy') ach.purchase(); });
+  if (!shopEl.classList.contains('hidden'))
+    renderShop(shopEl, meta, kind => {
+      sound.pickup();
+      renderShopButton();
+      if (kind === 'buy') ach.purchase();
+    });
 });
 let ctab = 'kb';
-function showControlsTab(t) { ctab = t; renderControls($('controls'), ctab, showControlsTab); translateDOM($('controls')); }
+function showControlsTab(t) {
+  ctab = t;
+  renderControls($('controls'), ctab, showControlsTab);
+  translateDOM($('controls'));
+}
 $('btn-controls').addEventListener('click', () => {
   const el = $('controls');
   el.classList.toggle('hidden');
-  shopEl.classList.add('hidden'); $('settings').classList.add('hidden'); $('ach').classList.add('hidden');
+  shopEl.classList.add('hidden');
+  $('settings').classList.add('hidden');
+  $('ach').classList.add('hidden');
   if (!el.classList.contains('hidden')) showControlsTab(game.padMode ? 'pad' : game.touchMode ? 'touch' : ctab);
 });
 $('btn-ach').addEventListener('click', () => {
   const el = $('ach');
   el.classList.toggle('hidden');
-  shopEl.classList.add('hidden'); $('settings').classList.add('hidden'); $('controls').classList.add('hidden');
+  shopEl.classList.add('hidden');
+  $('settings').classList.add('hidden');
+  $('controls').classList.add('hidden');
   if (!el.classList.contains('hidden')) renderAchievements(el, ach);
 });
 function renderShopButton() {
@@ -598,18 +745,17 @@ renderShopButton();
 
 btnPlay.addEventListener('click', () => {
   const fresh = !game.started || game.state === 'dead' || game.state === 'won' || selectedMission !== game.missionId;
-  const story = STORY[selectedMission];
+  const story = STORY[MISSIONS.find(m => m.id === selectedMission)?.story];
   if (fresh && story && !progress[selectedMission]?.storySeen && game.state !== 'paused') {
-    showStory(selectedMission, () => {
+    showStory(MISSIONS.find(m => m.id === selectedMission).story, async () => {
       (progress[selectedMission] = progress[selectedMission] || {}).storySeen = true;
       writeJSON(PROGRESS_KEY, progress);
-      newGame(selectedMission);
+      await newGame(selectedMission);
       enterPlay();
     });
     return;
   }
-  if (fresh) newGame(selectedMission);
-  enterPlay();
+  (fresh ? newGame(selectedMission) : Promise.resolve()).then(enterPlay);
 });
 
 // ---------- Pantallas de historia y créditos ----------
@@ -622,8 +768,13 @@ function showStory(key, onDone, btnText = 'Continuar') {
   const btn = $('story-go');
   btn.textContent = btnText;
   el.classList.remove('hidden');
-  el.classList.remove('in'); void el.offsetWidth; el.classList.add('in');
-  btn.onclick = () => { el.classList.add('hidden'); onDone?.(); };
+  el.classList.remove('in');
+  void el.offsetWidth;
+  el.classList.add('in');
+  btn.onclick = () => {
+    el.classList.add('hidden');
+    onDone?.();
+  };
   game.storyOpen = true;
   btn.focus();
 }
@@ -631,18 +782,23 @@ function showCredits() {
   const el = $('credits');
   $('credits-roll').innerHTML = CREDITS.map(([a, b]) => `<div class="cr"><b>${a}</b>${b ? `<span>${b}</span>` : ''}</div>`).join('');
   el.classList.remove('hidden');
-  el.classList.remove('roll'); void el.offsetWidth; el.classList.add('roll');
+  el.classList.remove('roll');
+  void el.offsetWidth;
+  el.classList.add('roll');
   $('credits-close').onclick = () => el.classList.add('hidden');
 }
 $('btn-story').addEventListener('click', () => {
-  const key = MISSIONS.find(m => m.id === selectedMission)?.mode ? 'salina' : selectedMission;
+  const key = MISSIONS.find(m => m.id === selectedMission)?.story || 'salina';
   showStory(key, null, 'Cerrar');
 });
-btnRestart.addEventListener('click', () => { newGame(); enterPlay(); });
+btnRestart.addEventListener('click', () => {
+  newGame().then(enterPlay);
+});
 
 input.onLockChange = locked => {
-  if (locked) { if (game.state !== 'photo') startPlaying(); }
-  else if (game.state === 'playing') pause();
+  if (locked) {
+    if (game.state !== 'photo') startPlaying();
+  } else if (game.state === 'playing') pause();
   else if (game.state === 'photo') exitPhoto();
 };
 
@@ -653,10 +809,20 @@ $('btn-photo').addEventListener('click', async () => {
   overlay.classList.add('hidden');
   hud.show(false);
   weapon.view.visible = false;
-  photo.yaw = player.yaw + player.kickYaw; photo.pitch = player.pitch + player.kickPitch;
+  photo.yaw = player.yaw + player.kickYaw;
+  photo.pitch = player.pitch + player.kickPitch;
   $('photo-hint').classList.remove('hidden');
-  if (game.touchMode) { touch.enable(true); $('hud').classList.remove('hidden'); document.body.classList.add('photo'); }
-  else if (!game.padMode) { try { await input.lock(); } catch { /* sin captura: se puede salir con Esc */ } }
+  if (game.touchMode) {
+    touch.enable(true);
+    $('hud').classList.remove('hidden');
+    document.body.classList.add('photo');
+  } else if (!game.padMode) {
+    try {
+      await input.lock();
+    } catch {
+      /* sin captura: se puede salir con Esc */
+    }
+  }
 });
 function exitPhoto() {
   if (game.state !== 'photo') return;
@@ -669,12 +835,15 @@ function exitPhoto() {
 function updatePhoto(dt) {
   const [lx, ly] = input.consumeLook();
   const k = 0.0022 * input.sensitivity;
-  photo.yaw -= lx * k; photo.pitch = THREE.MathUtils.clamp(photo.pitch - ly * k, -1.5, 1.5);
+  photo.yaw -= lx * k;
+  photo.pitch = THREE.MathUtils.clamp(photo.pitch - ly * k, -1.5, 1.5);
   camera.rotation.set(photo.pitch, photo.yaw, 0, 'YXZ');
   const fast = input.keys.has('ShiftLeft') || input.pad.sprint ? 14 : 5;
-  const mx = input.moveX, my = input.moveY;
+  const mx = input.moveX,
+    my = input.moveY;
   const up = (input.keys.has('KeyE') || input.keys.has('Space') ? 1 : 0) - (input.keys.has('KeyQ') || input.keys.has('KeyC') ? 1 : 0);
-  const fwd = new THREE.Vector3(); camera.getWorldDirection(fwd);
+  const fwd = new THREE.Vector3();
+  camera.getWorldDirection(fwd);
   const right = new THREE.Vector3().crossVectors(fwd, camera.up).normalize();
   camera.position.addScaledVector(fwd, my * fast * dt).addScaledVector(right, mx * fast * dt);
   camera.position.y += up * fast * dt;
@@ -708,13 +877,22 @@ function endGame(won) {
   // esquirlas: se conservan siempre; bonificación al completar la misión
   const bonus = won ? Math.round(80 * game.diff.score) : 0;
   const earned = s.shards + bonus;
-  meta.shards += earned; meta.total += earned;
+  meta.shards += earned;
+  meta.total += earned;
   saveMeta(meta);
   const acc = s.shots ? Math.round((s.hits / s.shots) * 100) : 0;
   const t = Math.floor(s.time);
   const phaseName = game.mission.phaseName();
   const waves = game.mission.isWaves;
-  const rank = waves ? `Llegaste a la oleada ${game.mission.wave}` : won ? (s.time < 420 && acc > 45 ? 'Rango: Cristal Puro' : s.time < 600 ? 'Rango: Salinero Veterano' : 'Rango: Superviviente') : `Caíste en la fase: ${phaseName}`;
+  const rank = waves
+    ? `Llegaste a la oleada ${game.mission.wave}`
+    : won
+      ? s.time < 420 && acc > 45
+        ? 'Rango: Cristal Puro'
+        : s.time < 600
+          ? 'Rango: Salinero Veterano'
+          : 'Rango: Superviviente'
+      : `Caíste en la fase: ${phaseName}`;
   const best = readJSON(BEST_KEY, null);
   const isBest = !best || !Number.isFinite(best.score) || s.score > best.score;
   if (isBest) writeJSON(BEST_KEY, { score: s.score, won, time: t });
@@ -733,7 +911,7 @@ function endGame(won) {
   });
   showBest();
   // récords por misión y dificultad (se guardan también las derrotas con su puntuación)
-  const pm = progress[game.missionId] = progress[game.missionId] || {};
+  const pm = (progress[game.missionId] = progress[game.missionId] || {});
   pm.records = pm.records || {};
   if (typeof pm.records !== 'object' || Array.isArray(pm.records)) pm.records = {};
   const rec = pm.records[game.diffId] && Number.isFinite(pm.records[game.diffId].best) ? pm.records[game.diffId] : { best: 0 };
@@ -745,7 +923,11 @@ function endGame(won) {
   writeJSON(PROGRESS_KEY, progress);
   if (won) {
     const i = MISSIONS.findIndex(m => m.id === game.missionId);
-    if (MISSIONS[i + 1] && !MISSIONS[i + 1].mode) { selectedMission = MISSIONS[i + 1].id; btnPlay.textContent = 'Siguiente misión'; }
+    if (MISSIONS[i + 1] && !MISSIONS[i + 1].mode) {
+      selectedMission = MISSIONS[i + 1].id;
+      btnPlay.textContent = 'Siguiente misión';
+      preloadMission(selectedMission);
+    }
     // final de la campaña: epílogo y créditos
     if (game.missionId === 'nucleo') setTimeout(() => showStory('epilogo', showCredits, 'Ver créditos'), 1200);
   }
@@ -769,8 +951,9 @@ function frame(time) {
     if (!$('story').classList.contains('hidden')) $('story-go').click();
     else if (!$('credits').classList.contains('hidden')) $('credits-close').click();
     else if (game.state === 'playing') pause();
-    else if (game.state === 'photo') { /* lo gestiona updatePhoto */ }
-    else if (!overlay.classList.contains('hidden')) btnPlay.click();
+    else if (game.state === 'photo') {
+      /* lo gestiona updatePhoto */
+    } else if (!overlay.classList.contains('hidden')) btnPlay.click();
   }
   if (game.state === 'playing' && game.stats) {
     game.stats.time += player.alive ? dt : 0;
@@ -782,7 +965,8 @@ function frame(time) {
     navT -= dt;
     if (navT <= 0) {
       navT = 0.25;
-      const pl = game.level.platform, P = player.pos;
+      const pl = game.level.platform,
+        P = player.pos;
       navTargets.length = 0;
       if (pl && P.y > pl.y - 0.6 && P.x > pl.minX - 0.3 && P.x < pl.maxX + 0.3 && P.z > pl.minZ - 0.3 && P.z < pl.maxZ + 0.3) {
         for (const r of game.level.ramps) navTargets.push(r.bottom);
@@ -800,7 +984,10 @@ function frame(time) {
     updatePhoto(dt);
   } else {
     input.consumeLook();
-    if (game.state === 'dead') { player.update(dt, input, 0); for (const e of game.enemies) e.update(dt); }
+    if (game.state === 'dead') {
+      player.update(dt, input, 0);
+      for (const e of game.enemies) e.update(dt);
+    }
   }
   effects.update(dt);
   dynamicResolution(dt);
@@ -813,10 +1000,14 @@ function frame(time) {
   post.render();
 }
 // Relámpagos de la tormenta: destello del cielo y la luz ambiente, trueno con retraso
-let boltT = 4, boltFlash = 0;
+let boltT = 4,
+  boltFlash = 0;
 function updateStorm(dt) {
   const u = sky.material.uniforms;
-  if (!atmos?.storm) { u.flash.value = 0; return; }
+  if (!atmos?.storm) {
+    u.flash.value = 0;
+    return;
+  }
   boltT -= dt;
   if (boltT <= 0) {
     boltT = 5 + Math.random() * 9;
@@ -831,7 +1022,8 @@ function updateStorm(dt) {
 }
 
 // Ambiente: polvo, música según la fase, pasos, latido y cámara del menú
-let lastStep = 0, beatT = 0;
+let lastStep = 0,
+  beatT = 0;
 function ambience(dt, time) {
   dust?.update(dt, player.pos);
   const phaseI = game.mission.intensity();
@@ -840,8 +1032,17 @@ function ambience(dt, time) {
   sound.setIntensity(game.state === 'playing' ? phaseI : game.state === 'dead' ? 0 : 0.2);
   if (game.state === 'playing' && player.alive) {
     const stepIdx = Math.floor(player.bobT / Math.PI);
-    if (stepIdx !== lastStep) { lastStep = stepIdx; if (player.onGround && player.speed > 1.5) (player.inWater ? sound.splash() : sound.step()); }
-    if (player.health <= 30) { beatT -= dt; if (beatT <= 0) { beatT = 0.9; sound.heartbeat(); } }
+    if (stepIdx !== lastStep) {
+      lastStep = stepIdx;
+      if (player.onGround && player.speed > 1.5) player.inWater ? sound.splash() : sound.step();
+    }
+    if (player.health <= 30) {
+      beatT -= dt;
+      if (beatT <= 0) {
+        beatT = 0.9;
+        sound.heartbeat();
+      }
+    }
   }
   if (game.state === 'menu') {
     // cámara que sobrevuela la salina
@@ -852,8 +1053,12 @@ function ambience(dt, time) {
   }
 }
 
-player.update(0, input, 1);
-renderer.setAnimationLoop(frame);
+// el bucle arranca cuando la primera misión está cargada
+firstLoad.then(() => {
+  player.update(0, input, 1);
+  renderer.setAnimationLoop(frame);
+  document.body.classList.add('ready');
+});
 
 addEventListener('resize', () => {
   checkOrientation();

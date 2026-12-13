@@ -1,0 +1,90 @@
+{
+  "upgrades": [
+    {
+      "id": "mag",
+      "name": "Cargador",
+      "desc": "+20% de capacidad por nivel"
+    },
+    {
+      "id": "rate",
+      "name": "Cadencia",
+      "desc": "+10% de disparos por segundo"
+    },
+    {
+      "id": "damage",
+      "name": "Daño",
+      "desc": "+10% de daño por nivel"
+    },
+    {
+      "id": "spread",
+      "name": "Precisión",
+      "desc": "-15% de dispersión (lanzador: +10% de radio)"
+    }
+  ],
+  "upgradeCost": [60, 130, 240],
+  "maxPerks": 2,
+  "perks": [
+    {
+      "id": "piel",
+      "name": "Piel de sal",
+      "desc": "+25 de salud máxima",
+      "cost": 150
+    },
+    {
+      "id": "recarga",
+      "name": "Manos rápidas",
+      "desc": "Recargas un 30% más rápido",
+      "cost": 150
+    },
+    {
+      "id": "botin",
+      "name": "Buscador de botín",
+      "desc": "Los enemigos sueltan un 50% más de botín",
+      "cost": 120
+    },
+    {
+      "id": "vampiro",
+      "name": "Sed cristalina",
+      "desc": "Cada baja te cura 4 de salud",
+      "cost": 200
+    },
+    {
+      "id": "pies",
+      "name": "Pies ligeros",
+      "desc": "+12% de velocidad de movimiento",
+      "cost": 120
+    }
+  ],
+  "shardReward": {
+    "esquirla": 2,
+    "prisma": 3,
+    "espejismo": 4,
+    "monolito": 6
+  },
+  "difficulties": {
+    "facil": {
+      "name": "Fácil",
+      "dmg": 0.6,
+      "count": 0.75,
+      "hp": 0.8,
+      "regen": 60,
+      "score": 0.75
+    },
+    "normal": {
+      "name": "Normal",
+      "dmg": 1,
+      "count": 1,
+      "hp": 1,
+      "regen": 40,
+      "score": 1
+    },
+    "dificil": {
+      "name": "Difícil",
+      "dmg": 1.4,
+      "count": 1.25,
+      "hp": 1.25,
+      "regen": 0,
+      "score": 1.5
+    }
+  }
+}

@@ -9,7 +9,12 @@ npm install
 npm run dev        # servidor de desarrollo
 npm run build      # compila en dist/
 npm run preview    # sirve dist/ en http://localhost:4173/Juego3DIA/
+npm test           # pruebas unitarias
+npm run test:e2e   # prueba de humo (tras npm run build)
+npm run lint && npm run format:check && npm run budget
 ```
+
+Arquitectura y cómo añadir misiones, enemigos o armas: [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md). Historial: [CHANGELOG.md](CHANGELOG.md).
 
 ## Controles
 

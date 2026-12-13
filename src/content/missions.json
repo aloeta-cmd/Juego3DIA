@@ -1,0 +1,33 @@
+[
+  { "id": "salina", "name": "Operación Salmuera", "where": "La salina al atardecer", "story": "salina", "boss": "CORAZÓN DE SALMUERA" },
+  {
+    "id": "refineria",
+    "name": "Tormenta en la Refinería",
+    "where": "La refinería, de noche y en plena tormenta de sal",
+    "story": "refineria",
+    "boss": "COLOSO DE SAL"
+  },
+  {
+    "id": "cavernas",
+    "name": "Cavernas de Salmuera",
+    "where": "Bajo la salina: terrazas, agua salada y el gancho de cristal",
+    "story": "cavernas",
+    "boss": "LA GEODA MADRE"
+  },
+  {
+    "id": "nucleo",
+    "name": "El Corazón Primordial",
+    "where": "La cámara de cristal vivo. Final de la campaña",
+    "story": "nucleo",
+    "boss": "LA SOBERANA DE SAL",
+    "final": true
+  },
+  {
+    "id": "oleadas",
+    "name": "Oleadas infinitas",
+    "where": "La salina sin fin: ¿hasta qué oleada llegas?",
+    "mode": "waves",
+    "level": "salina",
+    "boss": "COLOSO DE SAL"
+  }
+]
