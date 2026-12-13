@@ -9,6 +9,7 @@ import achievementsJSON from './achievements.json';
 import storyJSON from './story.json';
 import enJSON from './i18n/en.json';
 import tipsJSON from './tips.json';
+import atmosJSON from './atmospheres.json';
 import { validateContent } from './schema.js';
 
 export const RAW = {
@@ -21,6 +22,7 @@ export const RAW = {
   story: storyJSON,
   i18n: enJSON,
   tips: tipsJSON,
+  atmospheres: atmosJSON,
 };
 
 if (import.meta.env?.DEV) {
@@ -40,3 +42,16 @@ export const ACHIEVEMENT_DEFS = achievementsJSON;
 export const STORY_DATA = storyJSON;
 export const I18N_EN = enJSON;
 export const TIPS = tipsJSON;
+/** Atmósferas (cielo, niebla, luces, polvo y gradación) con colores convertidos a número. */
+export const ATMOSPHERES = Object.fromEntries(
+  Object.entries(atmosJSON).map(([k, a]) => [
+    k,
+    {
+      ...a,
+      fog: color(a.fog),
+      hemi: [color(a.hemi[0]), color(a.hemi[1]), a.hemi[2]],
+      sun: [color(a.sun[0]), a.sun[1]],
+      dust: { ...a.dust, color: color(a.dust.color) },
+    },
+  ]),
+);

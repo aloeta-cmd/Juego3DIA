@@ -2,6 +2,24 @@
 
 Todas las versiones de Salinar. Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versionado semántico.
 
+## [1.5.0] — 2026-12-13 · Optimización y editor de niveles
+
+### Añadido
+
+- Editor de niveles en el navegador (`?editor`): herramientas para cajas, escalones, cilindros, cristales, farolas, apariciones, botín, anclajes e inicio; cámara orbital, arrastrar para mover, atajos, validación en vivo, importar/exportar JSON y «Probar» al instante.
+- Niveles solo con datos: `src/content/levels/*.json` + `engine/levelFromData.js`; nueva misión de ejemplo «Arena del Cristal» creada así. Esquema `level` validado en las pruebas.
+- Atmósferas como datos (`src/content/atmospheres.json`).
+- `window.__perf()` con métricas de render y presupuesto de draw calls/triángulos en la prueba de humo; pruebas de humo del editor y de la arena.
+- Entrada `src/boot.js`: el editor no pesa en la descarga del juego.
+
+### Cambiado
+
+- Rendimiento: halos en una nube de puntos, botín y proyectiles instanciados que solo dibujan instancias activas, arma fusionada por material y nivel de detalle en enemigos. Entre un 40 y un 55 % menos de draw calls y hasta un 70 % menos de triángulos.
+
+### Corregido
+
+- En el editor, el lienzo 3D tapaba la interfaz.
+
 ## [1.4.0] — 2026-12-13 · Premium
 
 ### Añadido

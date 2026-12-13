@@ -26,6 +26,8 @@ src/
 │   ├── progression.json, achievements.json, story.json
 │   └── i18n/en.json
 ├── ui/theme.css         Dirección de arte: variables de diseño, menú, HUD, carga
+├── editor/              Editor de niveles (solo se descarga con ?editor)
+├── boot.js              Entrada: carga el juego (main.js) o el editor
 └── missions/            Código propio de cada misión, cargado bajo demanda
     ├── index.js         Registro (import.meta.glob → un fragmento por misión)
     └── <id>/
@@ -72,6 +74,15 @@ Añade su definición en `content/weapons.json` (tecla libre, cargador, cadencia
 ### Consejos de carga
 Añade frases a `content/tips.json` (y su traducción en `content/i18n/en.json`; la prueba de contenido lo comprueba).
 
+### Un nivel nuevo sin código (editor)
+1. Abre el juego con `?editor` (por ejemplo `http://localhost:4173/Juego3DIA/?editor`).
+2. Coloca cajas, escalones (no bloquean la navegación), cilindros, cristales, farolas, puntos de aparición, botín, anclajes del gancho y el inicio. Elige el ambiente (salina, refinería, cavernas o núcleo).
+3. El panel «Validación» avisa de objetos dentro de la geometría, falta de apariciones o elementos fuera de la arena. «Probar ▶» lo juega al momento en modo Oleadas.
+4. «Exportar JSON» descarga el nivel. Guárdalo en `src/content/levels/<id>.json` y añade a `content/missions.json` una entrada con `"mode": "waves"` y `"levelData": "<id>"` (ver «Arena del Cristal»).
+5. `npm test` valida el nivel contra `SCHEMAS.level` y comprueba que la misión lo encuentra.
+
+Formato (`SCHEMAS.level`): `id`, `name`, `atmosphere`, `walls`, `playerStart [x,y,z]`, `boxes [{x,y,z,w,h,d,color,nav,glow}]`, `cylinders [{x,y,z,r,h,color,solid}]`, `crystals [{x,y,z,r,h,color}]`, `lamps [[x,y,z]]`, `spawns [[x,y,z]]`, `pickups [{kind,x,y,z}]`, `anchors [[x,y,z]]`. Lo construye `engine/levelFromData.js`; las atmósferas están en `content/atmospheres.json`.
+
 ### Textos y traducciones
 
 El juego se escribe en español; `i18n.js` traduce al inglés en los puntos de salida con `content/i18n/en.json` (textos fijos) y patrones (textos con números).
@@ -95,6 +106,20 @@ La CI (`.github/workflows/ci.yml`) ejecuta todo en cada PR; el despliegue (`depl
 - `engine/coach.js` contiene los pasos de la guía de primera partida (texto por dispositivo y condición de avance).
 
 ## Rendimiento
+
+Medido con `window.__perf()` (draw calls, triángulos, geometrías, texturas, programas) en partida, calidad baja:
+
+| Zona | Draw calls antes → después (v1.5) | Triángulos antes → después |
+|---|---|---|
+| Salina | 84 → 43 | 22 200 → 10 600 |
+| Refinería | 64 → 31 | 19 700 → 8 500 |
+| Cavernas | 76 → 45 | 18 300 → 7 100 |
+| Núcleo | 55 → 25 | 15 600 → 4 400 |
+
+- Halos de farolas y nidos en una sola nube de puntos; botín y proyectiles con mallas instanciadas que solo dibujan las instancias activas; modelo del arma fusionado por material.
+- Nivel de detalle en enemigos: a partir de 36 m se usa un modelo simple, sin núcleo ni sombra.
+- Texturas: todas se generan por código al cargar (lienzo 2D, potencias de dos, con mipmaps). No hay imágenes en archivo, así que la compresión KTX2/Basis no aportaría nada hoy; si se añaden texturas en archivo, la vía prevista es `KTX2Loader` con el transcodificador Basis en `public/`.
+- La prueba de humo falla si la misión final supera 60 draw calls o 40 000 triángulos en calidad baja.
 
 - Nivel estático fusionado en una o dos mallas; proyectiles, esquirlas y marcas con mallas instanciadas.
 - Calidad automática (pixelRatio ≤ 1.5 en móvil) y resolución dinámica que baja si los FPS caen de 50.

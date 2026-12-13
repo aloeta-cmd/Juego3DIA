@@ -81,25 +81,41 @@ export class Dust {
 }
 
 /** Halos aditivos (sprites) en farolas y nidos de cristal. */
+/** Halos aditivos en farolas y nidos de cristal: una sola nube de puntos (1 draw call). */
+let glowTex = null;
 export function addGlows(scene, points, color, size) {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d');
-  const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grd.addColorStop(0, 'rgba(255,255,255,1)');
-  grd.addColorStop(0.2, 'rgba(255,255,255,0.5)');
-  grd.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = grd;
-  g.fillRect(0, 0, 64, 64);
-  const tex = new THREE.CanvasTexture(c);
-  const mat = new THREE.SpriteMaterial({ map: tex, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.7 });
-  const group = new THREE.Group();
-  for (const p of points) {
-    const s = new THREE.Sprite(mat);
-    s.position.copy(p);
-    s.scale.setScalar(size);
-    group.add(s);
+  if (!glowTex) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grd.addColorStop(0, 'rgba(255,255,255,1)');
+    grd.addColorStop(0.2, 'rgba(255,255,255,0.5)');
+    grd.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 64, 64);
+    glowTex = new THREE.CanvasTexture(c);
   }
-  scene.add(group);
-  return group;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute(
+    'position',
+    new THREE.Float32BufferAttribute(
+      points.flatMap(p => [p.x, p.y, p.z]),
+      3,
+    ),
+  );
+  const mat = new THREE.PointsMaterial({
+    map: glowTex,
+    color,
+    size,
+    sizeAttenuation: true,
+    transparent: true,
+    opacity: 0.7,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const cloud = new THREE.Points(geo, mat);
+  cloud.userData.tag = 'glows';
+  scene.add(cloud);
+  return cloud;
 }

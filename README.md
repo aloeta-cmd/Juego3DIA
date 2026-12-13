@@ -14,6 +14,8 @@ npm run test:e2e   # prueba de humo (tras npm run build)
 npm run lint && npm run format:check && npm run budget
 ```
 
+Editor de niveles: abre el juego con `?editor`, construye, valida, prueba y exporta el nivel en JSON.
+
 Arquitectura y cómo añadir misiones, enemigos o armas: [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md). Historial: [CHANGELOG.md](CHANGELOG.md).
 
 ## Controles

@@ -136,8 +136,9 @@ export const SCHEMAS = {
         mode: { enum: ['waves'] },
         level: 'string',
         final: 'boolean',
+        levelData: 'string',
       },
-      optional: ['story', 'mode', 'level', 'final', 'boss'],
+      optional: ['story', 'mode', 'level', 'final', 'boss', 'levelData'],
     },
     min: 1,
   },
@@ -171,18 +172,64 @@ export const SCHEMAS = {
   },
   i18n: { record: 'string' },
   tips: { array: 'string', min: 3 },
+  atmospheres: {
+    record: {
+      object: {
+        storm: 'boolean',
+        sky: {
+          object: { top: { array: 'number' }, mid: { array: 'number' }, hor: { array: 'number' }, below: { array: 'number' }, sunCol: { array: 'number' } },
+        },
+        sunDir: { array: 'number' },
+        fog: 'color',
+        fogNear: 'number',
+        fogFar: 'number',
+        hemi: { array: 'any' },
+        sun: { array: 'any' },
+        exposure: 'number',
+        envIntensity: 'number',
+        grade: { object: { bloom: 'number', saturation: 'number', vignette: 'number', contrast: 'number' } },
+        dust: { object: { wind: { array: 'number' }, size: 'number', color: 'color', opacity: 'number', fraction: 'number' } },
+      },
+      optional: ['storm'],
+    },
+  },
+  level: {
+    object: {
+      id: 'string',
+      name: 'string',
+      atmosphere: 'string',
+      playerStart: { array: 'number', min: 3 },
+      boxes: {
+        array: {
+          object: { x: 'number', y: 'number', z: 'number', w: 'number', h: 'number', d: 'number', color: 'color', nav: 'boolean', glow: 'boolean' },
+          optional: ['nav', 'glow', 'y'],
+        },
+      },
+      cylinders: {
+        array: { object: { x: 'number', y: 'number', z: 'number', r: 'number', h: 'number', color: 'color', solid: 'boolean' }, optional: ['y', 'solid'] },
+      },
+      crystals: { array: { object: { x: 'number', y: 'number', z: 'number', r: 'number', h: 'number', color: 'color' }, optional: ['y'] } },
+      lamps: { array: { array: 'number', min: 3 } },
+      spawns: { array: { array: 'number', min: 3 }, min: 1 },
+      pickups: { array: { object: { kind: { enum: ['ammo', 'health'] }, x: 'number', y: 'number', z: 'number' }, optional: ['y'] } },
+      anchors: { array: { array: 'number', min: 3 } },
+      walls: 'boolean',
+    },
+    optional: ['cylinders', 'crystals', 'lamps', 'pickups', 'anchors', 'walls', 'name'],
+  },
 };
 
 /** Valida todo el contenido; devuelve la lista de errores (vacía si es correcto). */
 export function validateContent(c) {
   const errors = [];
-  for (const k of Object.keys(SCHEMAS)) validate(c[k], SCHEMAS[k], k, errors);
+  for (const k of Object.keys(SCHEMAS)) if (k !== 'level') validate(c[k], SCHEMAS[k], k, errors);
   // reglas cruzadas
   const ids = new Set(c.missions.map(m => m.id));
   for (const m of c.missions) {
     if (!m.mode && !c.directors[m.id]) errors.push(`missions.${m.id}: falta su tabla en directors.json`);
     if (m.story && !c.story.scenes[m.story]) errors.push(`missions.${m.id}: la historia «${m.story}» no existe`);
     if (m.level && !ids.has(m.level)) errors.push(`missions.${m.id}: el nivel «${m.level}» no existe`);
+    if (m.levelData && c.levels && !c.levels.some(l => l.id === m.levelData)) errors.push(`missions.${m.id}: falta src/content/levels/${m.levelData}.json`);
   }
   for (const [mid, phases] of Object.entries(c.directors)) {
     for (const [ph, d] of Object.entries(phases)) {
@@ -192,6 +239,10 @@ export function validateContent(c) {
     }
   }
   for (const k in c.progression.shardReward) if (!c.enemies[k]) errors.push(`progression.shardReward: enemigo desconocido «${k}»`);
+  for (const lv of c.levels || []) {
+    validate(lv, SCHEMAS.level, `levels.${lv.id}`, errors);
+    if (lv.atmosphere && !c.atmospheres[lv.atmosphere]) errors.push(`levels.${lv.id}: atmósfera desconocida «${lv.atmosphere}»`);
+  }
   for (const t of c.tips) if (!c.i18n[t]) errors.push(`tips: falta la traducción de «${t.slice(0, 40)}…»`);
   const keys = c.weapons.map(w => w.key);
   if (new Set(keys).size !== keys.length) errors.push('weapons: teclas repetidas');

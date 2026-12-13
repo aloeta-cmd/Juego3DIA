@@ -2,6 +2,7 @@
 // corto alcance) y Lanzacargas Cristalino (cargas con arco que estallan en área).
 import * as THREE from 'three';
 import { raycastWorld } from './physics.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { WEAPON_DEFS } from '../content/index.js';
 
 export const WEAPONS = WEAPON_DEFS; // estadísticas en src/content/weapons.json
@@ -429,6 +430,25 @@ const mats = () => ({
 });
 
 function finish(g) {
+  // fusiona las piezas fijas por material (menos draw calls); el cargador y la boca
+  // del cañón quedan aparte porque se animan o sirven de anclaje
+  const byMat = new Map();
+  for (const o of [...g.children]) {
+    if (!o.isMesh) continue;
+    o.updateMatrix();
+    const geo = o.geometry.clone().applyMatrix4(o.matrix);
+    if (!byMat.has(o.material)) byMat.set(o.material, []);
+    byMat.get(o.material).push(geo);
+    g.remove(o);
+  }
+  for (const [mat, geos] of byMat) {
+    const merged = mergeGeometries(
+      geos.map(x => (x.index ? x.toNonIndexed() : x)),
+      false,
+    );
+    geos.forEach(x => x.dispose());
+    g.add(new THREE.Mesh(merged, mat));
+  }
   g.traverse(o => {
     if (o.isMesh) {
       o.castShadow = false;

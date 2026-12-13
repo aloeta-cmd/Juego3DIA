@@ -3,6 +3,7 @@
 // (una única draw call) y se registra una lista de cajas de colisión.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { ATMOSPHERES } from '../../content/index.js';
 
 export const ARENA = 50; // medio lado de la arena jugable
 
@@ -403,19 +404,7 @@ export function buildLevel(scene, quality) {
     ['ammo', 20, 0, 30],
     ['health', -20, 0, -40],
   ];
-  const atmos = {
-    sky: { top: [0.16, 0.1, 0.26], mid: [0.62, 0.38, 0.52], hor: [0.98, 0.7, 0.58], below: [0.79, 0.6, 0.65], sunCol: [1.0, 0.62, 0.35] },
-    sunDir: [-0.55, 0.32, -0.77],
-    fog: 0xc99aa6,
-    fogNear: 30,
-    fogFar: 170,
-    hemi: [0xffd6c8, 0x6a5068, 0.95],
-    sun: [0xffc49a, 2.6],
-    exposure: 1.05,
-    envIntensity: 0.55,
-    grade: { bloom: 0.28, saturation: 1.08, vignette: 0.3, contrast: 1.06 },
-    dust: { wind: [1, 0, 1], size: 0.06, color: 0xfff0e6, opacity: 0.55, fraction: 0.6 },
-  };
+  const atmos = ATMOSPHERES.salina;
 
   return { mesh, floor, boxes, spawns, ramps, platform, lamps, nests, pickups, atmos, objects: [mesh, floor], playerStart: new THREE.Vector3(0, 0, 42) };
 }

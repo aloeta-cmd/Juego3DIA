@@ -1,8 +1,6 @@
 import * as THREE from 'three';
-import './style.css';
-import './ui/theme.css';
 import { Input } from './engine/input.js';
-import { MISSIONS, loadMissionModule, preloadMission } from './missions/index.js';
+import { MISSIONS, loadMissionModule, preloadMission, registerTestLevel } from './missions/index.js';
 import { Player } from './engine/player.js';
 import { Weapon } from './engine/weapon.js';
 import { Effects } from './engine/effects.js';
@@ -74,6 +72,8 @@ if (!hasWebGL()) {
   throw new Error('WebGL no disponible');
 }
 const renderer = new THREE.WebGLRenderer({ antialias: !isTouchDevice(), powerPreference: 'high-performance' });
+renderer.info.autoReset = false; // se reinicia por fotograma (el postprocesado hace varias pasadas)
+const perfStats = { calls: 0, triangles: 0 };
 let renderScale = quality.pixelRatio;
 renderer.setPixelRatio(renderScale);
 renderer.setSize(innerWidth, innerHeight);
@@ -473,7 +473,20 @@ function applyQuality() {
   camera.updateProjectionMatrix();
   $('set-note').textContent = `Calidad actual: ${quality.name} · resolución ${renderScale.toFixed(2)}x`;
 }
-const INITIAL_MISSION = MISSIONS[Math.max(0, Math.min(MISSIONS.length - 1, (+new URLSearchParams(location.search).get('mision') || 1) - 1))].id;
+// ?probar: juega el nivel que el editor dejó en localStorage
+const testData = new URLSearchParams(location.search).has('probar') ? readJSON('salinar.editorLevel', null) : null;
+if (testData?.spawns) {
+  registerTestLevel(testData);
+  // botón para volver al editor
+  const b = document.createElement('button');
+  b.className = 'secondary';
+  b.innerHTML = '<svg class="ic"><use href="#i-gear" /></svg><span>Volver al editor</span>';
+  b.onclick = () => (location.href = './?editor');
+  $('btn-play').after(b);
+}
+const INITIAL_MISSION = testData?.spawns
+  ? 'prueba'
+  : MISSIONS[Math.max(0, Math.min(MISSIONS.length - 1, (+new URLSearchParams(location.search).get('mision') || 1) - 1))].id;
 const firstLoad = loadMission(INITIAL_MISSION);
 
 // ---------- Ajustes ----------
@@ -1218,7 +1231,10 @@ function frame(time) {
   sun.target.position.copy(player.pos);
   input.endFrame();
   post.setHurt(game.state === 'playing' && player.alive ? Math.max(0, (35 - player.health) / 35) : game.state === 'dead' ? 0.8 : 0);
+  renderer.info.reset();
   post.render();
+  perfStats.calls = renderer.info.render.calls;
+  perfStats.triangles = renderer.info.render.triangles;
 }
 // Relámpagos de la tormenta: destello del cielo y la luz ambiente, trueno con retraso
 let boltT = 4,
@@ -1316,3 +1332,12 @@ addEventListener('resize', () => {
 
 setupPWA();
 window.salinar = game; // depuración desde la consola
+// métricas de rendimiento (pruebas y presupuesto): draw calls, triángulos, memoria y FPS
+window.__perf = () => ({
+  ...perfStats,
+  geometries: renderer.info.memory.geometries,
+  textures: renderer.info.memory.textures,
+  programs: renderer.info.programs?.length ?? 0,
+  pixelRatio: +renderScale.toFixed(2),
+  quality: quality.name,
+});

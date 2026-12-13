@@ -1,0 +1,208 @@
+/* Editor de niveles: misma dirección de arte que el juego */
+body.editor > :not(#ed):not(.ed-canvas):not(svg) {
+  display: none !important;
+}
+body.editor {
+  overflow: hidden;
+  background: #120c17;
+  user-select: none;
+}
+.ed-canvas {
+  position: fixed;
+  inset: 0;
+}
+#ed {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  font: 13px/1.4 var(--font, system-ui, sans-serif);
+  color: #f6ece6;
+}
+#ed > * {
+  pointer-events: auto;
+}
+#ed button,
+#ed select,
+#ed input {
+  font: inherit;
+  color: inherit;
+}
+#ed button {
+  background: rgba(255, 236, 222, 0.07);
+  border: 1px solid rgba(255, 236, 222, 0.16);
+  border-radius: 8px;
+  padding: 6px 12px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+#ed button:hover {
+  background: rgba(255, 236, 222, 0.14);
+}
+#ed button.primary {
+  background: linear-gradient(135deg, #ffcf9e, #f2a47a);
+  color: #24161c;
+  border: 0;
+  font-weight: 800;
+}
+#ed button.danger {
+  border-color: #ff5f7a88;
+  color: #ffb0bc;
+}
+.ed-top {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: rgba(18, 12, 23, 0.9);
+  border-bottom: 1px solid rgba(255, 236, 222, 0.12);
+  backdrop-filter: blur(8px);
+}
+.ed-brand {
+  color: #f2a47a;
+  letter-spacing: 0.2em;
+  white-space: nowrap;
+}
+.ed-brand span {
+  color: #f6ece6aa;
+  letter-spacing: 0;
+  font-weight: 600;
+  margin-left: 6px;
+}
+.ed-top input#ed-name {
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 236, 222, 0.16);
+  border-radius: 8px;
+  padding: 6px 10px;
+  width: 180px;
+}
+.ed-top select {
+  background: #1c1424;
+  border: 1px solid rgba(255, 236, 222, 0.16);
+  border-radius: 8px;
+  padding: 5px 8px;
+}
+.ed-sp {
+  flex: 1;
+}
+.ed-back {
+  color: #8fe8ff;
+  text-decoration: none;
+  margin-left: 6px;
+}
+.ed-tools {
+  position: absolute;
+  left: 12px;
+  top: 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: rgba(18, 12, 23, 0.85);
+  border: 1px solid rgba(255, 236, 222, 0.12);
+  border-radius: 12px;
+  padding: 8px;
+}
+.ed-tools button {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  min-width: 140px;
+  text-align: left;
+}
+.ed-tools button.on {
+  background: rgba(242, 164, 122, 0.25) !important;
+  border-color: #f2a47a !important;
+}
+.ed-tools kbd {
+  font:
+    11px ui-monospace,
+    monospace;
+  opacity: 0.6;
+}
+.ed-side {
+  position: absolute;
+  right: 12px;
+  top: 64px;
+  bottom: 12px;
+  width: 280px;
+  overflow-y: auto;
+  background: rgba(18, 12, 23, 0.88);
+  border: 1px solid rgba(255, 236, 222, 0.12);
+  border-radius: 12px;
+  padding: 10px 14px;
+}
+.ed-side h3 {
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #f2a47a;
+  margin: 10px 0 6px;
+}
+.ed-side label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 3px 0;
+}
+.ed-side input[type='number'] {
+  width: 90px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 236, 222, 0.16);
+  border-radius: 6px;
+  padding: 3px 6px;
+}
+.ed-kind {
+  font-weight: 800;
+  margin-bottom: 4px;
+}
+.ed-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.ed-hint {
+  color: #f6ece680;
+  font-size: 12px;
+}
+#ed-issues {
+  list-style: none;
+  font-size: 12px;
+}
+#ed-issues li {
+  padding: 4px 8px;
+  border-radius: 6px;
+  margin-bottom: 4px;
+}
+#ed-issues .bad {
+  background: #ff5f7a22;
+  color: #ffb0bc;
+}
+#ed-issues .warn {
+  background: #ffcf9e1a;
+  color: #ffd8b0;
+}
+#ed-issues .ok {
+  background: #7fe0c01a;
+  color: #b0f0d8;
+}
+#ed-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translate(-50%, 10px);
+  opacity: 0;
+  transition: all 0.25s;
+  background: rgba(18, 12, 23, 0.92);
+  border: 1px solid #f2a47a;
+  border-radius: 99px;
+  padding: 8px 16px;
+  white-space: pre-line;
+}
+#ed-toast.on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}

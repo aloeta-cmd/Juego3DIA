@@ -63,3 +63,19 @@ describe('el motor no duplica contenido', () => {
     expect((await import('../../src/engine/meta.js')).PERKS).toBe(c.PROGRESSION.perks);
   });
 });
+
+describe('niveles creados con datos', () => {
+  it('los niveles JSON cumplen el esquema y sus misiones existen', async () => {
+    const files = import.meta.glob('../../src/content/levels/*.json', { eager: true });
+    const levels = Object.values(files).map(m => m.default);
+    expect(levels.length).toBeGreaterThan(0);
+    expect(validateContent({ ...RAW, levels })).toEqual([]);
+  });
+  it('detecta un nivel JSON mal formado', () => {
+    const bad = { id: 'x', atmosphere: 'marte', playerStart: [0, 0], boxes: [{ x: 0, z: 0, w: 1, h: 1, d: 1, color: 'rojo' }], spawns: [] };
+    const errs = validateContent({ ...RAW, levels: [bad] });
+    expect(errs.some(e => e.includes('marte'))).toBe(true);
+    expect(errs.some(e => e.includes('color'))).toBe(true);
+    expect(errs.some(e => e.includes('spawns') || e.includes('elementos'))).toBe(true);
+  });
+});

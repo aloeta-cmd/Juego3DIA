@@ -37,6 +37,14 @@ const T = (g, { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz 
 };
 
 const MODELS = {};
+const LOD_FAR = 36; // a partir de esta distancia se usa el modelo simple
+
+/** Modelo simple para la distancia (nivel de detalle): un cristal alargado del color del cuerpo. */
+function lowModel(cfg) {
+  const h = cfg.hitMax - cfg.hitMin;
+  return colored(T(new THREE.OctahedronGeometry(cfg.radius * 1.15, 0), { y: cfg.hitMin + h / 2, sy: h / (cfg.radius * 2.3) }), cfg.body, 0.04);
+}
+
 function buildModels() {
   if (MODELS.esquirla) return;
   // Esquirla: cuerpo de octaedro con patas de púa
@@ -127,6 +135,10 @@ export class Enemy {
     this.body = new THREE.Mesh(m.body, this.bodyMat);
     this.core = new THREE.Mesh(m.core, this.coreMat);
     this.core.position.set(0, this.cfg.coreY, this.cfg.coreZ);
+    m.low ??= lowModel(this.cfg);
+    this.geoFull = m.body;
+    this.geoLow = m.low;
+    this.far = false;
     this.body.castShadow = !!game.quality?.enemyShadows;
     this.model.add(this.body, this.core);
     this.group.add(this.model);
@@ -421,6 +433,14 @@ export class Enemy {
     _pe.copy(P.pos);
     _pe.y += 1.2;
     const dist3 = this.center.distanceTo(_pe);
+    // nivel de detalle: lejos, modelo simple sin núcleo ni sombra
+    const far = dist > LOD_FAR && this.spawnT <= 0;
+    if (far !== this.far) {
+      this.far = far;
+      this.body.geometry = far ? this.geoLow : this.geoFull;
+      this.core.visible = !far;
+      this.body.castShadow = !far && !!g.quality?.enemyShadows;
+    }
 
     // Percepción (escalonada)
     this.thinkT -= dt;
@@ -898,6 +918,7 @@ export class Projectiles {
       new THREE.MeshStandardMaterial({ color: 0xd8d0dc, emissive: 0x402838, flatShading: true, roughness: 0.8 }),
       maxRocks,
     );
+    this.core.count = this.glow.count = this.rocks.count = 0;
     for (let i = 0; i < max; i++)
       this.list.push({ rock: false, slot: i, pos: new THREE.Vector3(), vel: new THREE.Vector3(), rot: 0, life: 0, dmg: 0, gravity: 0, splash: 0 });
     for (let i = 0; i < maxRocks; i++)
@@ -930,6 +951,7 @@ export class Projectiles {
       p.life = 0;
       this.hide(p);
     }
+    this.core.count = this.glow.count = this.rocks.count = 0;
     this.flush();
   }
 
@@ -988,7 +1010,19 @@ export class Projectiles {
         this.glow.setMatrixAt(p.slot, _pm);
       }
     }
-    if (any || this._any) this.flush();
+    if (any || this._any) {
+      // solo se dibujan las instancias hasta el último proyectil vivo
+      let topP = -1,
+        topR = -1;
+      for (const p of this.list)
+        if (p.life > 0) {
+          if (p.rock) topR = Math.max(topR, p.slot);
+          else topP = Math.max(topP, p.slot);
+        }
+      this.core.count = this.glow.count = topP + 1;
+      this.rocks.count = topR + 1;
+      this.flush();
+    }
     this._any = any;
   }
 }

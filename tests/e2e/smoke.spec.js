@@ -22,7 +22,7 @@ test('carga el menú dentro del presupuesto de tiempo', async ({ page }) => {
   console.log(`tiempo hasta listo: ${loadMs} ms`);
   expect(loadMs).toBeLessThan(process.env.CI ? 15_000 : 6_000);
   await expect(page.locator('#btn-play')).toBeVisible();
-  await expect(page.locator('#missions button.mission')).toHaveCount(5);
+  await expect(page.locator('#missions button.mission')).toHaveCount(6);
   await expect(page.locator('.version').first()).toContainText('v');
   expect(errors).toEqual([]);
 });
@@ -103,6 +103,11 @@ test('la misión final se carga bajo demanda y corre', async ({ page }) => {
   );
   console.log(`FPS (misión final, calidad baja): ${fps}`);
   expect(fps).toBeGreaterThan(process.env.CI ? 5 : 30);
+  // presupuesto de render (calidad baja): draw calls y triángulos por fotograma
+  const perf = await page.evaluate(() => window.__perf());
+  console.log(`render: ${perf.calls} draw calls, ${perf.triangles} triángulos`);
+  expect(perf.calls).toBeLessThan(60);
+  expect(perf.triangles).toBeLessThan(40_000);
   expect(errors).toEqual([]);
 });
 
@@ -112,4 +117,45 @@ test('en inglés no quedan textos del menú en español', async ({ page }) => {
   await expect(page.locator('body.ready')).toBeAttached({ timeout: 15_000 });
   await expect(page.locator('#btn-play')).toHaveText('Play');
   await expect(page.locator('#missions button.mission').first()).toContainText('Operation Brine');
+});
+
+test('editor de niveles: colocar, validar y probar el nivel', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('./?editor');
+  await page.waitForFunction(() => window.salinarEditor);
+  await page.keyboard.press('b');
+  await page.mouse.click(640, 400);
+  await page.evaluate(() => {
+    window.salinarEditor.place('spawn', 30, 30);
+    window.salinarEditor.place('ammo', 10, 20);
+  });
+  await expect(page.locator('#ed-issues')).toContainText('Todo correcto');
+  const boxes = await page.evaluate(() => window.salinarEditor.data.boxes.length);
+  expect(boxes).toBe(1);
+  await page.click('#ed-test');
+  await page.waitForURL(/probar/);
+  await expect(page.locator('body.ready')).toBeAttached({ timeout: 15_000 });
+  await page.waitForFunction(() => window.salinar.missionId === 'prueba');
+  expect(await page.evaluate(() => window.salinar.level.boxes.length)).toBeGreaterThan(4); // muros + la caja
+  expect(errors).toEqual([]);
+});
+
+test('la Arena del Cristal (solo datos) se carga y se juega', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.addInitScript(() => localStorage.setItem('salinar.settings', JSON.stringify({ quality: 'baja', coachDone: true })));
+  await page.goto('./');
+  await expect(page.locator('body.ready')).toBeAttached({ timeout: 15_000 });
+  await page.click('#missions button[data-id="arena"]');
+  await page.waitForFunction(() => window.salinar.missionId === 'arena');
+  await page.click('#btn-play');
+  await page.waitForFunction(() => window.salinar?.started);
+  await page.evaluate(() => {
+    const g = window.salinar;
+    g.state = 'playing';
+    document.getElementById('overlay').classList.add('hidden');
+    g.hud.show(true);
+  });
+  await page.waitForTimeout(4500);
+  expect(await page.evaluate(() => window.salinar.mission.wave)).toBeGreaterThanOrEqual(1);
+  expect(errors).toEqual([]);
 });

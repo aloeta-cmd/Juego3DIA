@@ -33,7 +33,17 @@ export default defineConfig({
     __APP_VERSION__: JSON.stringify(VERSION),
     __APP_INFO__: JSON.stringify(INFO),
   },
-  build: { target: 'es2020', chunkSizeWarningLimit: 900 },
+  build: {
+    target: 'es2020',
+    chunkSizeWarningLimit: 900,
+    manifest: true,
+    rollupOptions: {
+      output: {
+        // three.js en su propio fragmento (cacheable entre versiones del juego)
+        manualChunks: id => (id.includes('node_modules/three/') && !id.includes('/examples/') ? 'three' : undefined),
+      },
+    },
+  },
   plugins: [
     {
       name: 'version-json',

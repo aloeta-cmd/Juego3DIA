@@ -364,5 +364,10 @@
   "Algo salió mal": "Something went wrong",
   "Ocurrió un error inesperado. Puedes recargar para volver al menú.": "An unexpected error occurred. You can reload to go back to the menu.",
   "Recargar la página": "Reload the page",
-  "Preparando la partida…": "Preparing the match…"
+  "Preparando la partida…": "Preparing the match…",
+  "Arena del Cristal": "Crystal Arena",
+  "Nivel creado solo con datos (editor de niveles)": "Level built purely from data (level editor)",
+  "Prueba del editor": "Editor test",
+  "Nivel creado en el editor": "Level made in the editor",
+  "Volver al editor": "Back to editor"
 }

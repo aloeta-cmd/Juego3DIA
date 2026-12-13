@@ -1,5 +1,11 @@
 [
-  { "id": "salina", "name": "Operación Salmuera", "where": "La salina al atardecer", "story": "salina", "boss": "CORAZÓN DE SALMUERA" },
+  {
+    "id": "salina",
+    "name": "Operación Salmuera",
+    "where": "La salina al atardecer",
+    "story": "salina",
+    "boss": "CORAZÓN DE SALMUERA"
+  },
   {
     "id": "refineria",
     "name": "Tormenta en la Refinería",
@@ -28,6 +34,14 @@
     "where": "La salina sin fin: ¿hasta qué oleada llegas?",
     "mode": "waves",
     "level": "salina",
+    "boss": "COLOSO DE SAL"
+  },
+  {
+    "id": "arena",
+    "name": "Arena del Cristal",
+    "where": "Nivel creado solo con datos (editor de niveles)",
+    "mode": "waves",
+    "levelData": "arena",
     "boss": "COLOSO DE SAL"
   }
 ]

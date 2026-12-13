@@ -2,6 +2,7 @@
 // salina. Anillo de pilares, cuatro sellos y la Soberana flotando en el centro.
 import * as THREE from 'three';
 import { createBuilder, mulberry32 } from '../../engine/builder.js';
+import { ATMOSPHERES } from '../../content/index.js';
 
 const R = 32; // radio de la cámara
 const CEIL = 26;
@@ -121,19 +122,7 @@ export function buildNucleo(scene) {
     center: new THREE.Vector3(0, 0, 0),
     objects: [...meshes, ceil, floor],
     playerStart: new THREE.Vector3(0, 0, R - 4),
-    atmos: {
-      sky: { top: [0.02, 0.0, 0.03], mid: [0.04, 0.01, 0.05], hor: [0.06, 0.02, 0.07], below: [0.03, 0.01, 0.04], sunCol: [0, 0, 0] },
-      sunDir: [0.1, 1, 0.2],
-      fog: 0x1a0a22,
-      fogNear: 14,
-      fogFar: 80,
-      hemi: [0xd8a0e8, 0x402850, 1.3],
-      sun: [0xff9fe0, 0.7],
-      exposure: 1.25,
-      envIntensity: 0.4,
-      grade: { bloom: 0.75, saturation: 1.15, vignette: 0.45, contrast: 1.08 },
-      dust: { wind: [0.3, 0.4, 0.3], size: 0.06, color: 0xffb0e8, opacity: 0.6, fraction: 0.6 },
-    },
+    atmos: ATMOSPHERES.nucleo,
   };
 }
 

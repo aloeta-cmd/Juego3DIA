@@ -3,6 +3,7 @@
 // de anclaje para el gancho de cristal.
 import * as THREE from 'three';
 import { createBuilder, mulberry32 } from '../../engine/builder.js';
+import { ATMOSPHERES } from '../../content/index.js';
 
 const A = 44; // medio lado jugable
 const CEIL = 22; // altura del techo
@@ -238,19 +239,7 @@ export function buildCavernas(scene) {
     echoes: [new THREE.Vector3(-30, 6, -32), new THREE.Vector3(0, 8, -30), new THREE.Vector3(36, 5, 12)],
     sluice: new THREE.Vector3(32, 10, -38),
     exit: new THREE.Vector3(0, 16, -41),
-    atmos: {
-      sky: { top: [0.01, 0.02, 0.03], mid: [0.02, 0.04, 0.05], hor: [0.03, 0.06, 0.07], below: [0.02, 0.03, 0.04], sunCol: [0, 0, 0] },
-      sunDir: [0.2, 1, 0.3],
-      fog: 0x15323c,
-      fogNear: 12,
-      fogFar: 85,
-      hemi: [0x8fd8e8, 0x506680, 1.4],
-      sun: [0x8fe0ff, 0.9],
-      exposure: 1.3,
-      envIntensity: 0.35,
-      grade: { bloom: 0.6, saturation: 1.12, vignette: 0.45, contrast: 1.06 },
-      dust: { wind: [0.2, 0.25, 0.2], size: 0.05, color: 0x9ff0ff, opacity: 0.6, fraction: 0.5 },
-    },
+    atmos: ATMOSPHERES.cavernas,
   };
 }
 
