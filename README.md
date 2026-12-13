@@ -13,7 +13,7 @@ npm run preview    # sirve dist/ en http://localhost:4173/Juego3DIA/
 
 ## Controles
 
-WASD moverse · Ratón apuntar · Clic disparar · Espacio saltar · Shift correr · R recargar · E usar · Esc pausa
+WASD moverse · Ratón apuntar · Clic disparar · Espacio saltar · Shift correr · R recargar · C agacharse · E usar · Esc pausa
 
 ## Móvil
 

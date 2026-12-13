@@ -102,7 +102,7 @@ export class Weapon {
 
     // dispersión: base + movimiento + bloom por ráfaga
     const moving = Math.min(1, player.speed / 6);
-    const spread = 0.004 + moving * 0.018 + (player.onGround ? 0 : 0.03) + this.bloom;
+    const spread = (0.004 + moving * 0.018 + (player.onGround ? 0 : 0.03) + this.bloom) * (player.crouching ? 0.6 : 1);
     this.bloom = Math.min(0.03, this.bloom + 0.0045);
 
     this.camera.getWorldPosition(_o);

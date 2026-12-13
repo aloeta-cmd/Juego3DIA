@@ -222,7 +222,7 @@ function setTouchMode(on) {
   $('reload-hint').textContent = on ? 'Recargar ↻' : 'R · Recargar';
   $('help').textContent = on
     ? 'Joystick izquierdo moverse · Arrastra a la derecha para apuntar · ◎ disparar'
-    : 'WASD moverse · Ratón apuntar · Clic disparar · Espacio saltar · Shift correr · R recargar · E usar · Esc pausa';
+    : 'WASD moverse · Ratón apuntar · Clic disparar · Espacio saltar · Shift correr · R recargar · C agacharse · E usar · Esc pausa';
   checkOrientation();
 }
 setTouchMode(isTouchDevice());
@@ -423,7 +423,7 @@ const navTargets = [];
 function frame(time) {
   timer.update(time);
   const dt = Math.min(timer.getDelta(), 0.05);
-  if (game.state === 'playing') {
+  if (game.state === 'playing' && game.stats) {
     game.stats.time += player.alive ? dt : 0;
     if (game.touchMode && settings.aimAssist && player.alive) aimAssist(dt);
     player.update(dt, input, input.sensitivity);

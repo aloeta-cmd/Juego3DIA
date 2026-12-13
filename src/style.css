@@ -171,3 +171,4 @@ body.touch.portrait #rotate { display: flex; }
   #objective { top: calc(8px + var(--safe-t)); } #obj-title { font-size: 13px; }
   #banner { top: 18%; } #banner-title { font-size: 22px; } #banner-sub { font-size: 13px; }
 }
+#t-crouch { left: calc(176px + var(--safe-l)); bottom: calc(86px + var(--safe-b)); width: 52px; height: 52px; font-size: 26px; }

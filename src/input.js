@@ -12,7 +12,7 @@ export class Input {
     this.sensitivity = 1;
     this.invertY = false;
     // canal táctil (lo rellena touch.js)
-    this.touch = { active: false, moveX: 0, moveY: 0, fire: false, sprint: false, use: false };
+    this.touch = { active: false, moveX: 0, moveY: 0, fire: false, sprint: false, use: false, crouch: false };
     this.onLockChange = null;
 
     addEventListener('keydown', e => {
@@ -63,6 +63,7 @@ export class Input {
   get fire() { return this.mouseFire || this.touch.fire; }
   get sprint() { return this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.touch.sprint; }
   get jump() { return this.pressed.has('Space') || this.pressed.has('TouchJump'); }
+  get crouch() { return this.keys.has('KeyC') || this.touch.crouch; }
   get use() { return this.keys.has('KeyE') || this.keys.has('KeyF') || this.touch.use; }
   get reload() { return this.pressed.has('KeyR') || this.pressed.has('TouchReload'); }
 

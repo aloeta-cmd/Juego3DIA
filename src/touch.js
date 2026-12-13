@@ -17,6 +17,7 @@ export class TouchControls {
       <button class="t-btn" id="t-jump" aria-label="Saltar"><span>⤒</span></button>
       <button class="t-btn" id="t-reload" aria-label="Recargar"><span>↻</span></button>
       <button class="t-btn" id="t-sprint" aria-label="Correr"><span>»</span></button>
+      <button class="t-btn" id="t-crouch" aria-label="Agacharse"><span>⌄</span></button>
       <button class="t-btn hidden" id="t-use" aria-label="Usar"><span>Usar</span></button>
       <button class="t-btn" id="t-pause" aria-label="Pausa"><span>❚❚</span></button>`;
     this.$ = id => root.querySelector('#' + id);
@@ -47,7 +48,15 @@ export class TouchControls {
 
     this.tap('t-jump', () => input.pressed.add('TouchJump'));
     this.tap('t-reload', () => input.pressed.add('TouchReload'));
-    this.tap('t-sprint', () => { this.sprintToggle = !this.sprintToggle; this.$('t-sprint').classList.toggle('on', this.sprintToggle); });
+    this.tap('t-sprint', () => {
+      this.sprintToggle = !this.sprintToggle;
+      this.$('t-sprint').classList.toggle('on', this.sprintToggle);
+      if (this.sprintToggle) { input.touch.crouch = false; this.$('t-crouch').classList.remove('on'); }
+    });
+    this.tap('t-crouch', () => {
+      input.touch.crouch = !input.touch.crouch;
+      if (input.touch.crouch) { this.sprintToggle = false; this.$('t-sprint').classList.remove('on'); }
+    });
     this.tap('t-pause', () => onPause?.());
     const use = this.$('t-use');
     use.addEventListener('pointerdown', e => { e.preventDefault(); use.setPointerCapture(e.pointerId); input.touch.use = true; use.classList.add('on'); });
@@ -58,7 +67,7 @@ export class TouchControls {
 
   tap(id, fn) {
     const b = this.$(id);
-    b.addEventListener('pointerdown', e => { e.preventDefault(); fn(); b.classList.add('on'); setTimeout(() => b.classList.toggle('on', id === 't-sprint' && this.sprintToggle), 120); });
+    b.addEventListener('pointerdown', e => { e.preventDefault(); fn(); b.classList.add('on'); setTimeout(() => b.classList.toggle('on', (id === 't-sprint' && this.sprintToggle) || (id === 't-crouch' && this.input.touch.crouch)), 120); });
   }
 
   enable(on) {
@@ -71,7 +80,8 @@ export class TouchControls {
   reset() {
     this.stick = this.look = null;
     const t = this.input.touch;
-    t.moveX = t.moveY = 0; t.fire = false; t.use = false; t.sprint = false;
+    t.moveX = t.moveY = 0; t.fire = false; t.use = false; t.sprint = false; t.crouch = false;
+    this.$('t-crouch').classList.remove('on');
     this.sprintToggle = false;
     this.$('t-sprint').classList.remove('on');
     this.stickEl.classList.remove('active');

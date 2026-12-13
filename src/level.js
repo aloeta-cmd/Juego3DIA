@@ -206,7 +206,7 @@ export function buildLevel(scene, quality) {
 
   // ---------- Utilería: farolas, bidones, vallas y nidos de cristal ----------
   const lamps = [];
-  const lampSpots = [[-8, 30], [8, 30], [-18, 0], [18, -8], [-26, -10], [26, 12], [0, -26], [-40, 20], [40, -20], [-10, -44], [10, 44], [40, 40], [-40, -40]];
+  const lampSpots = [[-8, 30], [8, 30], [-18, 0], [18, -8], [-35, -11], [26, 12], [0, -26], [-40, 20], [40, -20], [-10, -44], [10, 44], [40, 40], [-40, -40]];
   for (const [x, z] of lampSpots) {
     box(x, 0, z, 0.22, 4.2, 0.22, C.metal, { jitter: 0.02 });
     box(x + 0.45, 4.1, z, 1.0, 0.14, 0.18, C.metal, { collide: false });

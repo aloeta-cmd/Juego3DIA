@@ -10,12 +10,12 @@ export const TYPES = {
   esquirla: {
     hp: 40, speed: 7.4, radius: 0.42, height: 1.25, eyeY: 0.8, score: 100,
     body: 0xd5eef4, core: 0xff4f9a, coreY: 0.78, coreZ: -0.28, coreR: 0.16,
-    hitMin: 0.1, hitMax: 1.3, melee: 11, drop: 0.3,
+    hitMin: 0.1, hitMax: 1.3, melee: 9, drop: 0.3,
   },
   prisma: {
     hp: 55, speed: 4.6, radius: 0.55, height: 1.5, eyeY: 0.75, score: 150, flying: true,
     body: 0xc6dcf2, core: 0xff7a3d, coreY: 0.75, coreZ: 0, coreR: 0.22,
-    hitMin: 0, hitMax: 1.5, shot: 9, drop: 0.4,
+    hitMin: 0, hitMax: 1.5, shot: 7, drop: 0.4,
   },
   monolito: {
     hp: 230, speed: 2.7, radius: 0.85, height: 2.7, eyeY: 2.1, score: 350,
@@ -603,7 +603,7 @@ export class Projectiles {
       pos.addScaledVector(p.vel, dt);
       p.mesh.rotation.x += dt * 8; p.mesh.rotation.y += dt * 6;
       // impacto con el jugador (segmento vertical del cuerpo)
-      const py = THREE.MathUtils.clamp(pos.y, P.pos.y + 0.3, P.pos.y + 1.55);
+      const py = THREE.MathUtils.clamp(pos.y, P.pos.y + 0.3, P.pos.y + P.height - 0.2);
       const dd = Math.hypot(pos.x - P.pos.x, pos.y - py, pos.z - P.pos.z);
       if (P.alive && dd < 0.6) {
         P.damage(p.dmg, pos);

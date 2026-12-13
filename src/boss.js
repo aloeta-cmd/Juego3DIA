@@ -113,6 +113,7 @@ export class Boss {
       for (let i = 0; i < 3; i++) g.pickups.spawn(i ? 'ammo' : 'health', _v.set(this.home.x + (i - 1) * 1.5, 0, this.home.z + 3));
     } else {
       g.score?.(200);
+      g.pickups.spawn('ammo', _w.set(pos.x, 0, pos.z));
       if (!this.shieldsUp) { this.bubble.visible = false; g.hud.toast('¡Escudos rotos! Dispara al núcleo', 'good', 2); }
     }
   }

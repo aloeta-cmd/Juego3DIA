@@ -20,8 +20,8 @@ const USE_TIME = 1.4;
 // Parámetros del director por fase
 const PHASES = {
   valves: { maxAlive: [5, 7, 9], interval: 4.5, mix: { esquirla: 0.7, prisma: 0.3, monolito: 0 } },
-  defend: { maxAlive: [12], interval: 2.0, mix: { esquirla: 0.55, prisma: 0.25, monolito: 0.2 } },
-  boss: { maxAlive: [6], interval: 5, mix: { esquirla: 0.5, prisma: 0.4, monolito: 0.1 } },
+  defend: { maxAlive: [10], interval: 2.3, mix: { esquirla: 0.55, prisma: 0.25, monolito: 0.2 } },
+  boss: { maxAlive: [4], interval: 6, mix: { esquirla: 0.5, prisma: 0.4, monolito: 0.1 } },
   extract: { maxAlive: [10], interval: 2.2, mix: { esquirla: 0.6, prisma: 0.2, monolito: 0.2 } },
 };
 
@@ -165,6 +165,12 @@ export class Mission {
         this.zoneRing.visible = false;
         g.score(1000);
         g.sound.waveClear();
+        g.weapon.reserve = Math.min(240, g.weapon.reserve + 72);
+        g.hud.toast('Suministros: +72 munición', 'ammo', 2.5);
+        // cajas de munición y un botiquín alrededor de la piscina del jefe
+        for (const [dx, dz, k] of [[-10, 8, 'ammo'], [10, 8, 'ammo'], [-10, -8, 'ammo'], [10, -8, 'ammo'], [0, 9, 'health']]) {
+          g.pickups.spawn(k, new THREE.Vector3(BOSS_POS.x + dx, 0, BOSS_POS.z + dz), { fixed: true });
+        }
         this.phase = 'boss';
         this.boss = new Boss(g, BOSS_POS, g.difficulty);
         this.boss.activate();
