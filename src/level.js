@@ -162,7 +162,7 @@ export function buildLevel(scene, quality) {
   shed(0, -38, 10, 7, 's');
 
   // ---------- Tuberías elevadas ----------
-  for (const pz of [-31, 36]) {
+  for (const pz of [-31]) {
     cyl(0, 2.6, pz, 0.45, 0.45, 2 * A - 4, C.metalL, { axis: 'x', seg: 8 });
     for (let x = -A + 4; x <= A - 4; x += 8) {
       box(x, 0, pz, 0.35, 2.2, 0.35, C.rustD);

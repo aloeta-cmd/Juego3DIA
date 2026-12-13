@@ -12,15 +12,19 @@ import { Pickups } from './pickups.js';
 import { Mission } from './mission.js';
 import { Hud } from './hud.js';
 import { setupPWA } from './pwa.js';
+import { TouchControls } from './touch.js';
+import { loadSettings, saveSettings, resolveQuality, isTouchDevice } from './settings.js';
 
 const VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev';
 const $ = id => document.getElementById(id);
 
-const quality = { shadows: true, enemyScale: 1 };
+const settings = loadSettings();
+const quality = resolveQuality(settings);
 
 // ---------- Render ----------
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ antialias: !isTouchDevice(), powerPreference: 'high-performance' });
+let renderScale = quality.pixelRatio;
+renderer.setPixelRatio(renderScale);
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -78,6 +82,7 @@ const input = new Input(renderer.domElement);
 const player = new Player(camera, level);
 const weapon = new Weapon(camera, scene);
 const effects = new Effects(scene);
+const touch = new TouchControls(input, $('touch-ui'), { onPause: () => game.state === 'playing' && pause() });
 const sound = new Sound();
 const hud = new Hud();
 const nav = new NavField(level);
@@ -91,6 +96,7 @@ const LEVEL_PICKUPS = [
 
 const game = {
   state: 'menu', // menu | playing | paused | dead | won
+  touchMode: null,
   scene, camera, level, player, weapon, effects, sound, input, hud, nav, projectiles, pickups, quality,
   enemies: [],
   difficulty: 1,
@@ -153,6 +159,134 @@ player.onDeath = () => {
   setTimeout(() => endGame(false), 1600);
 };
 
+// ---------- Calidad ----------
+function applyQuality() {
+  Object.assign(quality, resolveQuality(settings));
+  renderScale = quality.pixelRatio;
+  renderer.setPixelRatio(renderScale);
+  renderer.setSize(innerWidth, innerHeight);
+  sun.castShadow = quality.shadows;
+  if (sun.shadow.map && sun.shadow.mapSize.x !== quality.shadowMap) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+  sun.shadow.mapSize.set(quality.shadowMap, quality.shadowMap);
+  level.mesh.castShadow = quality.shadows;
+  for (const e of game.enemies) e.body.castShadow = quality.enemyShadows;
+  effects.scale = quality.particles;
+  scene.fog.far = quality.fogFar;
+  $('set-note').textContent = `Calidad actual: ${quality.name} · resolución ${renderScale.toFixed(2)}x`;
+}
+applyQuality();
+
+// ---------- Ajustes ----------
+function applySettings() {
+  input.sensitivity = settings.sens;
+  input.invertY = settings.invertY;
+  touch.sens = settings.touchSens;
+  sound.setVolume(settings.volume);
+  $('fps').classList.toggle('hidden', !settings.showFps);
+}
+const bindSetting = (id, key, prop = 'value', parse = Number) => {
+  const el = $(id);
+  el[prop] = settings[key];
+  el.addEventListener('input', () => {
+    settings[key] = prop === 'checked' ? el.checked : parse(el.value);
+    saveSettings(settings);
+    applySettings();
+    if (key === 'quality') applyQuality();
+  });
+};
+bindSetting('set-quality', 'quality', 'value', String);
+bindSetting('set-sens', 'sens');
+bindSetting('set-touch', 'touchSens');
+bindSetting('set-assist', 'aimAssist', 'checked');
+bindSetting('set-invert', 'invertY', 'checked');
+bindSetting('set-volume', 'volume');
+bindSetting('set-fps', 'showFps', 'checked');
+$('btn-settings').addEventListener('click', () => $('settings').classList.toggle('hidden'));
+applySettings();
+
+// ---------- Táctil / móvil ----------
+function setTouchMode(on) {
+  if (game.touchMode === on) return;
+  game.touchMode = on;
+  touch.enable(on);
+  $('reload-hint').textContent = on ? 'Recargar ↻' : 'R · Recargar';
+  $('help').textContent = on
+    ? 'Joystick izquierdo moverse · Arrastra a la derecha para apuntar · ◎ disparar'
+    : 'WASD moverse · Ratón apuntar · Clic disparar · Espacio saltar · Shift correr · R recargar · E usar · Esc pausa';
+  checkOrientation();
+}
+setTouchMode(isTouchDevice());
+addEventListener('touchstart', () => setTouchMode(true), { passive: true });
+addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') setTouchMode(false); });
+addEventListener('keydown', e => { if (/^(Key[WASD]|Space|Arrow)/.test(e.code)) setTouchMode(false); });
+// iOS: sin zoom por gestos ni doble toque, sin desplazamiento
+for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, e => e.preventDefault());
+document.addEventListener('dblclick', e => e.preventDefault());
+document.addEventListener('touchmove', e => { if (!e.target.closest('#overlay')) e.preventDefault(); }, { passive: false });
+
+function checkOrientation() {
+  const portrait = innerHeight > innerWidth;
+  document.body.classList.toggle('portrait', game.touchMode && portrait);
+  if (game.touchMode && portrait && game.state === 'playing') pause();
+}
+
+async function goFullscreen() {
+  const el = document.documentElement;
+  try {
+    if (!document.fullscreenElement && el.requestFullscreen) await el.requestFullscreen({ navigationUI: 'hide' });
+    else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+  } catch { /* no disponible (iPhone): seguimos igual */ }
+  try { await screen.orientation?.lock?.('landscape'); } catch { /* no soportado */ }
+}
+
+// Asistencia de apuntado táctil: frena y atrae suavemente la mira hacia un enemigo cercano al centro.
+const _fwd = new THREE.Vector3(), _to = new THREE.Vector3(), _c = new THREE.Vector3();
+function aimAssist(dt) {
+  camera.getWorldDirection(_fwd);
+  let best = null, bestScore = Infinity;
+  for (const t of game.targets) {
+    if (!t.alive) continue;
+    if (t.mesh) t.mesh.getWorldPosition(_c);
+    else if (t.coreWorld) _c.copy(t.center);
+    else continue;
+    _to.subVectors(_c, camera.position);
+    const dist = _to.length();
+    if (dist > 45) continue;
+    const ang = _fwd.angleTo(_to);
+    const cone = 0.06 + 0.9 / Math.max(dist, 1); // más ancho de cerca
+    if (ang > cone) continue;
+    if (ang < bestScore) { bestScore = ang; best = _c.clone(); }
+  }
+  if (!best) return;
+  // frena el giro sobre el objetivo
+  input.lookX *= 0.55; input.lookY *= 0.55;
+  _to.subVectors(best, camera.position);
+  const wantYaw = Math.atan2(-_to.x, -_to.z);
+  const wantPitch = Math.atan2(_to.y, Math.hypot(_to.x, _to.z));
+  let dy = wantYaw - player.yaw;
+  dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+  const k = Math.min(1, dt * 2.5);
+  player.yaw += dy * k;
+  player.pitch += (wantPitch - player.pitch) * k * 0.6;
+}
+
+// Resolución dinámica: si baja de ~50 FPS, reduce el render; si sobra, sube.
+let fpsAcc = 0, fpsN = 0, fpsT = 0, slowT = 0, fastT = 0;
+function dynamicResolution(dt) {
+  fpsAcc += dt; fpsN++; fpsT += dt;
+  if (fpsT < 0.5) return;
+  const fps = fpsN / fpsAcc;
+  fpsAcc = fpsN = fpsT = 0;
+  if (settings.showFps) $('fps').textContent = `${Math.round(fps)} FPS · ${renderScale.toFixed(2)}x`;
+  if (game.state !== 'playing') return;
+  if (fps < 50) { slowT += 0.5; fastT = 0; } else if (fps > 58) { fastT += 0.5; slowT = 0; } else { slowT = fastT = 0; }
+  const min = game.touchMode ? 0.6 : 0.75;
+  if (slowT >= 2 && renderScale > min) { renderScale = Math.max(min, renderScale - 0.1); renderer.setPixelRatio(renderScale); slowT = 0; }
+  if (fastT >= 6 && renderScale < quality.pixelRatio) { renderScale = Math.min(quality.pixelRatio, renderScale + 0.05); renderer.setPixelRatio(renderScale); fastT = 0; }
+}
+
+document.addEventListener('visibilitychange', () => { if (document.hidden && game.state === 'playing') pause(); });
+
 // ---------- Flujo de partida ----------
 function newGame() {
   for (const e of game.enemies) scene.remove(e.group);
@@ -197,7 +331,14 @@ function setOverlay({ title, sub, play, restart, results, cls = '' }) {
 async function enterPlay() {
   sound.init();
   lockMsg.textContent = '';
-  if (game.touchMode) { startPlaying(); return; }
+  $('settings').classList.add('hidden');
+  if (game.touchMode) {
+    await goFullscreen();
+    checkOrientation();
+    if (innerHeight > innerWidth) { lockMsg.textContent = 'Gira el teléfono a horizontal y vuelve a tocar Jugar.'; return; }
+    startPlaying();
+    return;
+  }
   try { await input.lock(); }
   catch { lockMsg.textContent = 'No se pudo capturar el ratón. Espera un segundo y vuelve a hacer clic.'; }
 }
@@ -221,6 +362,9 @@ input.onLockChange = locked => {
 
 function pause() {
   game.state = 'paused';
+  hud.show(false);
+  touch.reset();
+  if (!game.touchMode) input.unlock();
   setOverlay({ title: 'PAUSA', sub: mission.objectiveText().title, play: 'Continuar', restart: true });
   overlay.classList.remove('hidden');
 }
@@ -230,6 +374,7 @@ function endGame(won) {
   if (game.state === 'dead' || game.state === 'won') return;
   game.state = won ? 'won' : 'dead';
   input.unlock();
+  touch.reset();
   const s = game.stats;
   if (won) s.score += Math.max(0, Math.round(3000 - s.time * 5)) + Math.round(player.health * 10);
   const acc = s.shots ? Math.round((s.hits / s.shots) * 100) : 0;
@@ -267,6 +412,7 @@ function frame(time) {
   const dt = Math.min(timer.getDelta(), 0.05);
   if (game.state === 'playing') {
     game.stats.time += player.alive ? dt : 0;
+    if (game.touchMode && settings.aimAssist && player.alive) aimAssist(dt);
     player.update(dt, input, input.sensitivity);
     weapon.update(dt, input, game);
     // campo de flujo hacia el jugador (o la base de las escaleras si está en la plataforma)
@@ -286,11 +432,13 @@ function frame(time) {
     pickups.update(dt, game);
     mission.update(dt, input);
     hud.update(dt, game);
+    if (game.touchMode) touch.update(!!mission.useTarget);
   } else {
     input.consumeLook();
     if (game.state === 'dead') { player.update(dt, input, 0); for (const e of game.enemies) e.update(dt); }
   }
   effects.update(dt);
+  dynamicResolution(dt);
   // la sombra sigue al jugador
   sun.position.copy(player.pos).addScaledVector(sunDir, 80);
   sun.target.position.copy(player.pos);
@@ -301,6 +449,7 @@ player.update(0, input, 1);
 renderer.setAnimationLoop(frame);
 
 addEventListener('resize', () => {
+  checkOrientation();
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);

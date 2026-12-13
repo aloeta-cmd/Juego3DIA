@@ -44,6 +44,17 @@
       <div class="buttons">
         <button id="btn-play">Jugar</button>
         <button id="btn-restart" class="secondary hidden">Reiniciar</button>
+        <button id="btn-settings" class="secondary">Ajustes</button>
+      </div>
+      <div id="settings" class="hidden">
+        <label>Calidad <select id="set-quality"><option value="auto">Automática</option><option value="baja">Baja</option><option value="media">Media</option><option value="alta">Alta</option></select></label>
+        <label>Sensibilidad ratón <input type="range" id="set-sens" min="0.2" max="3" step="0.05" /></label>
+        <label>Sensibilidad táctil <input type="range" id="set-touch" min="0.3" max="3" step="0.05" /></label>
+        <label>Asistencia de apuntado (táctil) <input type="checkbox" id="set-assist" /></label>
+        <label>Invertir eje Y <input type="checkbox" id="set-invert" /></label>
+        <label>Volumen <input type="range" id="set-volume" min="0" max="1" step="0.05" /></label>
+        <label>Mostrar FPS <input type="checkbox" id="set-fps" /></label>
+        <p class="note" id="set-note"></p>
       </div>
       <p class="help" id="help">WASD moverse · Ratón apuntar · Clic disparar · Espacio saltar · Shift correr · R recargar · E usar · Esc pausa</p>
       <p id="lock-msg" class="warn"></p>
@@ -51,6 +62,8 @@
       <p class="version"></p>
     </div>
   </div>
+  <div id="rotate"><div class="phone"></div>Gira tu teléfono para jugar en horizontal</div>
+  <div id="fps" class="hidden"></div>
   <div id="update-toast" class="hidden">Nueva versión disponible <button id="btn-update">Recargar</button></div>
   <script type="module" src="/src/main.js"></script>
 </body>

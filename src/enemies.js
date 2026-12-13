@@ -106,7 +106,7 @@ export class Enemy {
     this.body = new THREE.Mesh(m.body, this.bodyMat);
     this.core = new THREE.Mesh(m.core, this.coreMat);
     this.core.position.set(0, this.cfg.coreY, this.cfg.coreZ);
-    this.body.castShadow = game.quality?.shadows !== false;
+    this.body.castShadow = !!game.quality?.enemyShadows;
     this.model.add(this.body, this.core);
     this.group.add(this.model);
     this.shardColor = this.cfg.body;

@@ -15,6 +15,10 @@ npm run preview    # sirve dist/ en http://localhost:4173/Juego3DIA/
 
 WASD moverse · Ratón apuntar · Clic disparar · Espacio saltar · Shift correr · R recargar · E usar · Esc pausa
 
+## Móvil
+
+Se detecta solo (pantalla táctil o primer toque): joystick izquierdo para moverse, arrastrar en la mitad derecha para apuntar, botones de disparo (mantener = automático), salto, recarga, sprint (o empujar el joystick a fondo) y Usar. Asistencia de apuntado suave, pantalla completa al tocar Jugar, aviso para girar a horizontal, calidad automática con resolución dinámica y ajustes (calidad, sensibilidad, volumen, FPS).
+
 ## Misión: Operación Salmuera
 
 1. Activa las 3 válvulas de bombeo de las naves (mantén E).

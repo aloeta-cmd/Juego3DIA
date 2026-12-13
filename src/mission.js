@@ -85,7 +85,7 @@ export class Mission {
   announce() {
     const h = this.game.hud;
     const t = {
-      valves: ['Activa las válvulas de bombeo', 'Encuentra las 3 válvulas en las naves y mantén E'],
+      valves: ['Activa las válvulas de bombeo', `Encuentra las 3 válvulas en las naves y mantén ${this.game.touchMode ? 'Usar' : 'E'}`],
       defend: ['Defiende la estación de bombeo', 'Quédate en la plataforma central mientras carga'],
       boss: ['Destruye el Corazón de Salmuera', 'Rompe sus cristales escudo y luego el núcleo'],
       extract: ['Llega a la extracción', 'Corre a la zona verde del sur'],

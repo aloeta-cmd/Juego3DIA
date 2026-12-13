@@ -59,6 +59,7 @@ export class Effects {
 
   /** Lluvia de esquirlas en un punto. */
   burst(point, normal, count, color, speed = 4, life = 0.7, size = 1) {
+    count = Math.max(1, Math.round(count * (this.scale ?? 1)));
     const col = _col.set(color);
     for (let i = 0; i < count; i++) {
       const idx = this.shardIdx; this.shardIdx = (this.shardIdx + 1) % this.maxShards;
