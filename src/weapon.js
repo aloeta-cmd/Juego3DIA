@@ -42,7 +42,7 @@ export class Weapon {
 
   reset() {
     this.ammo = MAG;
-    this.reserve = 96;
+    this.reserve = 120;
     this.cooldown = 0;
     this.reloadT = 0;
     this.bloom = 0;
@@ -97,6 +97,8 @@ export class Weapon {
     const { level, targets, effects, sound, player } = game;
     this.ammo--;
     sound.shot();
+    if (game.stats) game.stats.shots++;
+    game.onShot?.();
 
     // dispersión: base + movimiento + bloom por ráfaga
     const moving = Math.min(1, player.speed / 6);
@@ -125,9 +127,10 @@ export class Weapon {
 
     if (bestTarget) {
       const killed = bestTarget.damage(DAMAGE, end, _d);
+      if (game.stats) game.stats.hits++;
       effects.burst(end, _d.clone().negate(), killed ? 4 : 6, bestTarget.shardColor ?? 0xbfe8ff, 4, 0.5, 0.8);
       sound.impact(true);
-      game.onHit?.(bestTarget, killed);
+      game.onHit?.(bestTarget, killed, bestTarget.lastCrit);
     } else if (wh) {
       effects.decal(end, wh.normal);
       effects.burst(end, wh.normal, 5, wh.normal.y > 0.5 && end.y < 0.05 ? 0xeee3da : 0xd8c8bc, 3.5, 0.45, 0.6);

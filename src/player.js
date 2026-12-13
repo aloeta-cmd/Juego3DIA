@@ -107,9 +107,10 @@ export class Player {
     this.camera.rotation.set(this.pitch + this.kickPitch, this.yaw + this.kickYaw, this.alive ? 0 : 0.5, 'YXZ');
   }
 
-  damage(amount) {
+  damage(amount, from) {
     if (!this.alive) return;
     this.health = Math.max(0, this.health - amount);
-    if (this.health <= 0) this.alive = false;
+    this.onDamage?.(amount, from);
+    if (this.health <= 0) { this.alive = false; this.onDeath?.(); }
   }
 }

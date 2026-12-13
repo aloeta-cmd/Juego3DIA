@@ -13,7 +13,16 @@ npm run preview    # sirve dist/ en http://localhost:4173/Juego3DIA/
 
 ## Controles
 
-WASD moverse · Ratón apuntar · Clic disparar · Espacio saltar · Shift correr · R recargar · Esc pausa
+WASD moverse · Ratón apuntar · Clic disparar · Espacio saltar · Shift correr · R recargar · E usar · Esc pausa
+
+## Misión: Operación Salmuera
+
+1. Activa las 3 válvulas de bombeo de las naves (mantén E).
+2. Defiende la estación de bombeo central mientras carga.
+3. Destruye el Corazón de Salmuera: primero sus 4 cristales escudo, luego el núcleo.
+4. Llega a la extracción del sur.
+
+Enemigos (los Cristálidos): **Esquirla** (rápida, cuerpo a cuerpo), **Prisma** (flota y dispara salmuera), **Monolito** (lento, embiste). Disparar al núcleo brillante hace daño doble.
 
 ## Versión
 

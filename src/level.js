@@ -48,7 +48,7 @@ export function buildLevel(scene, quality) {
     return g;
   }
 
-  function box(cx, y0, cz, w, h, d, hex, { collide = true, jitter, rotY = 0 } = {}) {
+  function box(cx, y0, cz, w, h, d, hex, { collide = true, jitter, rotY = 0, nav = true } = {}) {
     let g = new THREE.BoxGeometry(w, h, d);
     if (rotY) g.rotateY(rotY);
     g.translate(cx, y0 + h / 2, cz);
@@ -57,6 +57,7 @@ export function buildLevel(scene, quality) {
       const bb = new THREE.Box3();
       if (rotY) { g.computeBoundingBox(); bb.copy(g.boundingBox); }
       else bb.set(new THREE.Vector3(cx - w / 2, y0, cz - d / 2), new THREE.Vector3(cx + w / 2, y0 + h, cz + d / 2));
+      if (!nav) bb.nav = false;
       boxes.push(bb);
     }
   }
@@ -101,12 +102,12 @@ export function buildLevel(scene, quality) {
   // escaleras al sur
   for (let i = 0; i < 6; i++) {
     const h = (i + 1) * 0.5;
-    box(-2.5, 0, P + (5 - i) * 0.8 + 0.4, 3, h, 0.8, i % 2 ? C.concrete : C.concreteD);
+    box(-2.5, 0, P + (5 - i) * 0.8 + 0.4, 3, h, 0.8, i % 2 ? C.concrete : C.concreteD, { nav: false });
   }
   // escaleras al norte
   for (let i = 0; i < 6; i++) {
     const h = (i + 1) * 0.5;
-    box(2.5, 0, -P - (5 - i) * 0.8 - 0.4, 3, h, 0.8, i % 2 ? C.concrete : C.concreteD);
+    box(2.5, 0, -P - (5 - i) * 0.8 - 0.4, 3, h, 0.8, i % 2 ? C.concrete : C.concreteD, { nav: false });
   }
   // barandillas (dejando huecos de escalera)
   const rail = (x, z, w, d) => box(x, PH, z, w, 1.0, d, C.rust, { jitter: 0.02 });
@@ -241,7 +242,14 @@ export function buildLevel(scene, quality) {
     [-44, -44], [0, -46], [44, -44], [-46, 0], [46, 0], [-44, 44], [44, 44], [-20, -46], [20, -46], [-46, -25], [46, 25],
   ].map(([x, z]) => new THREE.Vector3(x, 0, z));
 
-  return { mesh, floor, boxes, spawns, playerStart: new THREE.Vector3(0, 0, 42) };
+  // Escaleras de la estación: los enemigos las usan para subir a la plataforma
+  const ramps = [
+    { bottom: new THREE.Vector3(-3.1, 0, P + 5.6), top: new THREE.Vector3(-3.1, PH, P - 1.2) },
+    { bottom: new THREE.Vector3(3.1, 0, -P - 5.6), top: new THREE.Vector3(3.1, PH, -P + 1.2) },
+  ];
+  const platform = { minX: -P, maxX: P, minZ: -P, maxZ: P, y: PH };
+
+  return { mesh, floor, boxes, spawns, ramps, platform, playerStart: new THREE.Vector3(0, 0, 42) };
 }
 
 function makeSaltTexture() {

@@ -45,3 +45,69 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #140f19; c
   background: #2a1d33ee; border: 1px solid #f2b48a; border-radius: 12px; padding: 10px 14px; font-size: 14px; box-shadow: 0 4px 20px #0008; }
 #update-toast button { font: inherit; font-weight: 700; margin-left: 10px; padding: 6px 12px; border-radius: 8px; border: 0;
   background: #f2b48a; color: #2a1d33; cursor: pointer; }
+
+/* ---------- HUD de misión ---------- */
+#hud { --safe-l: env(safe-area-inset-left); --safe-r: env(safe-area-inset-right); --safe-t: env(safe-area-inset-top); --safe-b: env(safe-area-inset-bottom);
+  text-shadow: 0 1px 3px rgba(0,0,0,.7); }
+#vignette { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(200,20,60,.65) 100%); }
+#vignette.low { animation: pulse 1s infinite; }
+@keyframes pulse { 50% { opacity: .55; } }
+#dmg-dirs { position: absolute; left: 50%; top: 50%; }
+.dmg-dir { position: absolute; width: 140px; height: 140px; margin: -70px 0 0 -70px; border-radius: 50%;
+  border-top: 6px solid rgba(255,60,90,.9); filter: drop-shadow(0 0 6px #f04); transition: opacity .6s; }
+#markers { position: absolute; inset: 0; overflow: hidden; }
+.marker { position: absolute; transform: translate(-50%, -100%); text-align: center; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.marker .gem { width: 16px; height: 16px; margin: 0 auto 2px; transform: rotate(45deg); border: 2px solid #ffcf8a; background: rgba(255,170,80,.35); }
+.marker.boss .gem { border-color: #ff7fa8; background: rgba(255,80,130,.4); width: 20px; height: 20px; }
+.marker.exit .gem { border-color: #7fe0c0; background: rgba(80,220,170,.35); }
+.marker.edge { opacity: .85; }
+#objective { position: absolute; left: calc(18px + var(--safe-l)); top: calc(16px + var(--safe-t)); min-width: 240px; max-width: 42vw;
+  padding: 10px 14px; background: linear-gradient(90deg, rgba(30,18,38,.7), rgba(30,18,38,0)); border-left: 3px solid #f2b48a; }
+#objective .label { font-size: 10px; letter-spacing: .2em; opacity: .7; }
+#obj-title { font-weight: 800; font-size: 17px; margin: 2px 0; }
+#obj-detail { font-size: 13px; opacity: .9; }
+#obj-detail.warn { color: #ff9f7a; animation: pulse 0.8s infinite; }
+.bar { height: 5px; background: rgba(255,255,255,.15); border-radius: 3px; overflow: hidden; margin-top: 6px; }
+.bar i { display: block; height: 100%; width: 0%; background: #f2b48a; transition: width .15s; }
+#score-box { position: absolute; right: calc(20px + var(--safe-r)); top: calc(14px + var(--safe-t)); text-align: right; }
+#score { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
+#score-box small { display: block; font-size: 10px; letter-spacing: .2em; opacity: .6; }
+#timer { font-size: 13px; opacity: .75; font-variant-numeric: tabular-nums; margin-top: 2px; }
+#boss-bar { position: absolute; left: 50%; top: calc(18px + var(--safe-t)); transform: translateX(-50%); width: min(460px, 50vw); text-align: center; }
+#boss-bar .name { font-size: 12px; letter-spacing: .25em; font-weight: 800; color: #ffb0c8; }
+#boss-bar .bar { height: 9px; } #boss-bar .bar i { background: linear-gradient(90deg, #ff3f7f, #ffb0c8); }
+#boss-bar.shielded .bar i { background: linear-gradient(90deg, #60a0ff, #d8f0ff); }
+#banner { position: absolute; left: 0; right: 0; top: 22%; text-align: center; opacity: 0; transition: opacity .5s; }
+#banner.on { opacity: 1; }
+#banner-title { font-size: clamp(24px, 4vw, 40px); font-weight: 900; letter-spacing: .06em; color: #ffe2cc; }
+#banner-sub { font-size: 15px; opacity: .85; margin-top: 4px; }
+#toasts { position: absolute; left: 50%; top: 64%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.toast { font-weight: 700; font-size: 15px; animation: toast 1.6s forwards; }
+.toast.good { color: #7fe0c0; } .toast.warn { color: #ff9f7a; } .toast.ammo { color: #ffc070; } .toast.health { color: #ff9fc0; }
+@keyframes toast { 0% { opacity: 0; transform: translateY(6px); } 12% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
+#use-prompt { position: absolute; left: 50%; top: 56%; transform: translateX(-50%); text-align: center; font-weight: 700; min-width: 200px; }
+#use-key { display: inline-block; border: 2px solid #ffcf8a; border-radius: 6px; padding: 0 7px; margin-right: 6px; color: #ffcf8a; }
+#use-prompt .bar i { background: #7fe0c0; transition: none; }
+#health { position: absolute; left: calc(20px + var(--safe-l)); bottom: calc(22px + var(--safe-b)); display: flex; align-items: center; gap: 10px; }
+#health .icon { font-size: 22px; color: #ff9fc0; }
+#health .bar { width: 200px; height: 10px; margin: 0; }
+#health .bar i { background: linear-gradient(90deg, #ff6f9a, #ffc0d4); }
+#health.low .bar i { background: #ff4060; }
+#hp-num { font-size: 26px; font-weight: 800; min-width: 48px; font-variant-numeric: tabular-nums; }
+
+/* ---------- Menú / resultados ---------- */
+#overlay .buttons { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+#overlay button.secondary { border-color: rgba(255,255,255,.35); background: transparent; font-size: 16px; }
+#results { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin: 0 auto 24px; max-width: 520px; }
+#results .stat { background: rgba(255,255,255,.06); border-radius: 10px; padding: 10px 6px; }
+#results .stat b { display: block; font-size: 24px; } #results .stat span { font-size: 11px; letter-spacing: .12em; opacity: .7; }
+#results .rank { grid-column: 1 / -1; font-size: 15px; color: #ffcf8a; }
+.best { font-size: 13px; opacity: .7; margin-top: 10px; }
+#overlay.win h1 { background: linear-gradient(180deg, #f0fff8, #7fe0c0 60%, #3fa0a0); -webkit-background-clip: text; background-clip: text; }
+#overlay.lose h1 { background: linear-gradient(180deg, #ffe0e6, #ff7f9a 60%, #a03050); -webkit-background-clip: text; background-clip: text; }
+
+@media (max-width: 700px), (max-height: 500px) {
+  #objective { min-width: 0; padding: 6px 10px; } #obj-title { font-size: 14px; } #obj-detail { font-size: 12px; }
+  #health .bar { width: 110px; } #hp-num, #score { font-size: 20px; } #ammo { font-size: 32px; }
+  #overlay .panel { padding: 16px; } #overlay .help { display: none; }
+}

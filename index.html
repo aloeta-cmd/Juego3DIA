@@ -5,25 +5,49 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#2a1d33" />
   <meta name="description" content="Salinar: shooter en primera persona en una salina abandonada." />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Salinar</title>
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
 </head>
 <body>
   <div id="app"></div>
-  <div id="hud">
+  <div id="hud" class="hidden">
+    <div id="vignette"></div>
+    <div id="dmg-dirs"></div>
+    <div id="markers"></div>
     <div id="crosshair"><i></i><i></i><i></i><i></i></div>
     <div id="hitmarker"></div>
+    <div id="objective">
+      <div class="label">OBJETIVO</div>
+      <div id="obj-title"></div>
+      <div id="obj-detail"></div>
+      <div class="bar"><i id="obj-bar"></i></div>
+    </div>
+    <div id="score-box"><span id="score">0</span><small>PUNTOS</small><div id="timer">0:00</div></div>
+    <div id="boss-bar" class="hidden"><div class="name">CORAZÓN DE SALMUERA</div><div class="bar"><i id="boss-hp"></i></div></div>
+    <div id="banner"><div id="banner-title"></div><div id="banner-sub"></div></div>
+    <div id="toasts"></div>
+    <div id="use-prompt" class="hidden"><span id="use-key">E</span> Mantén para activar<div class="bar"><i id="use-bar"></i></div></div>
+    <div id="health"><div class="icon">✚</div><div class="bar"><i id="hp-bar"></i></div><span id="hp-num">100</span></div>
     <div id="ammo"><span id="ammo-mag">24</span><small>/<span id="ammo-res">96</span></small></div>
     <div id="reload-hint" class="hidden">R · Recargar</div>
+    <div id="touch-ui"></div>
   </div>
   <div id="overlay">
     <div class="panel">
       <h1 id="overlay-title">SALINAR</h1>
-      <p class="sub">La salina despertó. Los Cristálidos no quieren visitas.</p>
-      <button id="btn-play">Jugar</button>
-      <p class="help">WASD moverse · Ratón apuntar · Clic disparar · Espacio saltar · Shift correr · R recargar · Esc pausa</p>
+      <p class="sub" id="overlay-sub">La salina despertó. Los Cristálidos no quieren visitas.</p>
+      <div id="results" class="hidden"></div>
+      <div class="buttons">
+        <button id="btn-play">Jugar</button>
+        <button id="btn-restart" class="secondary hidden">Reiniciar</button>
+      </div>
+      <p class="help" id="help">WASD moverse · Ratón apuntar · Clic disparar · Espacio saltar · Shift correr · R recargar · E usar · Esc pausa</p>
       <p id="lock-msg" class="warn"></p>
+      <p id="best" class="best"></p>
       <p class="version"></p>
     </div>
   </div>

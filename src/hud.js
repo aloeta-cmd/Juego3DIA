@@ -1,0 +1,165 @@
+// HUD en DOM: objetivo, marcadores en el mundo, salud, munición, daño, avisos.
+import * as THREE from 'three';
+
+const $ = id => document.getElementById(id);
+const _p = new THREE.Vector3();
+
+export class Hud {
+  constructor() {
+    this.el = {
+      root: $('hud'), mag: $('ammo-mag'), res: $('ammo-res'), ammo: $('ammo'), reload: $('reload-hint'), hit: $('hitmarker'),
+      objTitle: $('obj-title'), objDetail: $('obj-detail'), objBar: $('obj-bar'), score: $('score'), timer: $('timer'),
+      bossBar: $('boss-bar'), bossHp: $('boss-hp'), banner: $('banner'), bannerTitle: $('banner-title'), bannerSub: $('banner-sub'),
+      toasts: $('toasts'), use: $('use-prompt'), useBar: $('use-bar'), useKey: $('use-key'), health: $('health'), hpBar: $('hp-bar'), hpNum: $('hp-num'),
+      vignette: $('vignette'), dirs: $('dmg-dirs'), markers: $('markers'),
+    };
+    this.cache = {};
+    this.hitT = 0;
+    this.bannerT = 0;
+    this.vig = 0;
+    this.markerEls = [];
+    this.dirEls = [];
+  }
+
+  show(on) { this.el.root.classList.toggle('hidden', !on); }
+
+  set(key, el, prop, value) {
+    if (this.cache[key] === value) return;
+    this.cache[key] = value;
+    if (prop === 'text') el.textContent = value;
+    else if (prop === 'width') el.style.width = value;
+  }
+
+  hitmarker(kill, crit) {
+    this.el.hit.classList.add('on');
+    this.el.hit.classList.toggle('kill', !!(kill || crit));
+    this.hitT = kill ? 0.25 : 0.1;
+  }
+
+  banner(title, sub, time = 3.5) {
+    this.el.bannerTitle.textContent = title;
+    this.el.bannerSub.textContent = sub || '';
+    this.el.banner.classList.add('on');
+    this.bannerT = time;
+  }
+
+  toast(text, kind = '', time = 1.6) {
+    const now = performance.now();
+    if (this.lastToast === text && now - this.lastToastT < 1200) return;
+    this.lastToast = text; this.lastToastT = now;
+    const d = document.createElement('div');
+    d.className = 'toast ' + kind;
+    d.textContent = text;
+    d.style.animationDuration = time + 's';
+    this.el.toasts.appendChild(d);
+    setTimeout(() => d.remove(), time * 1000);
+    while (this.el.toasts.children.length > 3) this.el.toasts.firstChild.remove();
+  }
+
+  /** Indicador de dirección de daño. angle: radianes relativos a la vista (0 = delante). */
+  damage(amount, angle) {
+    this.vig = Math.min(1, this.vig + amount / 35);
+    if (angle === null) return;
+    let el = this.dirEls.find(e => e._t <= 0);
+    if (!el) {
+      if (this.dirEls.length >= 6) el = this.dirEls[0];
+      else { el = document.createElement('div'); el.className = 'dmg-dir'; this.el.dirs.appendChild(el); this.dirEls.push(el); }
+    }
+    el._t = 1;
+    el._a = angle;
+    el.style.transform = `rotate(${angle}rad)`;
+    el.style.opacity = '1';
+  }
+
+  clearDamage() {
+    this.vig = 0;
+    for (const e of this.dirEls) { e._t = 0; e.style.opacity = '0'; }
+  }
+
+  update(dt, game) {
+    const { weapon, player, mission, stats } = game;
+    const el = this.el;
+    // munición
+    this.set('mag', el.mag, 'text', weapon.reloading ? '··' : String(weapon.ammo));
+    this.set('res', el.res, 'text', String(weapon.reserve));
+    el.ammo.classList.toggle('low', weapon.ammo <= 6);
+    el.reload.classList.toggle('hidden', weapon.reloading || weapon.ammo > 6 || weapon.reserve === 0);
+    // salud
+    const hp = Math.ceil(player.health);
+    this.set('hp', el.hpNum, 'text', String(hp));
+    this.set('hpw', el.hpBar, 'width', `${(player.health / player.maxHealth) * 100}%`);
+    el.health.classList.toggle('low', hp <= 30);
+    el.vignette.classList.toggle('low', hp <= 30 && player.alive);
+    this.vig = Math.max(0, this.vig - dt * 1.2);
+    el.vignette.style.opacity = hp <= 30 && player.alive ? '' : this.vig.toFixed(2);
+    // puntuación y tiempo
+    this.set('score', el.score, 'text', stats.score.toLocaleString('es'));
+    const s = Math.floor(stats.time);
+    this.set('time', el.timer, 'text', `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
+    // objetivo
+    const o = mission.objectiveText();
+    this.set('ot', el.objTitle, 'text', o.title);
+    this.set('od', el.objDetail, 'text', o.detail);
+    el.objDetail.classList.toggle('warn', !!o.warn);
+    this.set('ob', el.objBar, 'width', `${Math.min(1, o.progress) * 100}%`);
+    // jefe
+    const boss = mission.boss;
+    const showBoss = mission.phase === 'boss' && boss && boss.active;
+    el.bossBar.classList.toggle('hidden', !showBoss);
+    if (showBoss) {
+      const shielded = boss.shieldsUp;
+      el.bossBar.classList.toggle('shielded', shielded);
+      const frac = shielded ? boss.shields.reduce((a, p) => a + Math.max(0, p.hp) / p.maxHp, 0) / 4 : boss.hpFrac;
+      this.set('bhp', el.bossHp, 'width', `${frac * 100}%`);
+    }
+    // usar
+    const ut = mission.useTarget;
+    el.use.classList.toggle('hidden', !ut);
+    if (ut) this.set('use', el.useBar, 'width', `${Math.min(1, ut.progress) * 100}%`);
+    // temporizadores
+    if (this.hitT > 0) { this.hitT -= dt; if (this.hitT <= 0) el.hit.classList.remove('on'); }
+    if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0) el.banner.classList.remove('on'); }
+    for (const e of this.dirEls) {
+      if (e._t <= 0) continue;
+      e._t -= dt * 0.8;
+      e.style.opacity = Math.max(0, e._t).toFixed(2);
+    }
+    this.updateMarkers(game);
+  }
+
+  updateMarkers(game) {
+    const list = game.mission.markers();
+    const cam = game.camera;
+    const w = innerWidth, h = innerHeight;
+    while (this.markerEls.length < list.length) {
+      const d = document.createElement('div');
+      d.className = 'marker';
+      d.innerHTML = '<div class="gem"></div><div class="lbl"></div>';
+      this.el.markers.appendChild(d);
+      this.markerEls.push(d);
+    }
+    this.markerEls.forEach((d, i) => {
+      const m = list[i];
+      if (!m) { d.style.display = 'none'; return; }
+      d.style.display = '';
+      _p.copy(m.pos).applyMatrix4(cam.matrixWorldInverse);
+      const behind = _p.z > 0;
+      _p.copy(m.pos).project(cam);
+      let x = _p.x, y = _p.y;
+      if (behind) { x = -x; y = -y; }
+      const margin = 0.9;
+      const edge = behind || Math.abs(x) > margin || Math.abs(y) > margin;
+      if (edge) {
+        const k = margin / Math.max(Math.abs(x), Math.abs(y), 1e-3);
+        if (behind || k < 1) { x *= k; y *= k; }
+        if (behind && Math.abs(y) < margin * 0.98) y = -0.7; // detrás: abajo
+      }
+      d.style.left = `${((x + 1) / 2) * w}px`;
+      d.style.top = `${((1 - y) / 2) * h}px`;
+      d.className = `marker ${m.kind}${edge ? ' edge' : ''}`;
+      const dist = Math.round(m.pos.distanceTo(game.player.pos));
+      const txt = `${m.label} · ${dist} m`;
+      if (d._txt !== txt) { d._txt = txt; d.lastChild.textContent = txt; }
+    });
+  }
+}
