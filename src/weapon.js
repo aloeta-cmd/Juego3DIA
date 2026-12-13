@@ -24,6 +24,24 @@ export const WEAPONS = [
   },
 ];
 
+/** Aplica mejoras: +20% cargador, +10% cadencia, +10% daño y -15% dispersión por nivel. */
+export function applyMods(w, m, reloadMul = 1) {
+  const d = structuredClone(w);
+  const L = k => m[k] || 0;
+  d.mag = Math.round(w.mag * (1 + 0.2 * L('mag')));
+  d.rate = w.rate * (1 + 0.1 * L('rate'));
+  if (d.projectile) {
+    d.projectile.damage = w.projectile.damage * (1 + 0.1 * L('damage'));
+    d.projectile.radius = w.projectile.radius * (1 + 0.1 * L('spread')); // en el lanzador: más radio
+  } else {
+    d.damage = w.damage * (1 + 0.1 * L('damage'));
+    d.spread = w.spread * (1 - 0.15 * L('spread'));
+    d.moveSpread = w.moveSpread * (1 - 0.15 * L('spread'));
+  }
+  d.reload = w.reload * reloadMul;
+  return d;
+}
+
 const _o = new THREE.Vector3();
 const _d = new THREE.Vector3();
 const _muzzle = new THREE.Vector3();
@@ -65,9 +83,11 @@ export class Weapon {
     this.reset();
   }
 
-  reset() {
+  /** mods: { rifle: { mag, rate, damage, spread }, ... } niveles 0-3; reloadMul: ventaja de recarga */
+  reset(mods = {}, reloadMul = 1) {
+    this.defs = WEAPONS.map(w => applyMods(w, mods[w.id] || {}, reloadMul));
     this.state = {};
-    for (const w of WEAPONS) this.state[w.id] = { ammo: w.mag, reserve: w.reserve, owned: w.id !== 'launcher' };
+    for (const w of this.defs) this.state[w.id] = { ammo: w.mag, reserve: w.reserve, owned: w.id !== 'launcher' };
     for (const c of this.charges || []) this.scene.remove(c.mesh);
     this.charges.length = 0;
     this.cooldown = 0;
@@ -84,12 +104,12 @@ export class Weapon {
   get reserve() { return this.state[this.cur.id].reserve; }
   set reserve(v) { this.state[this.cur.id].reserve = v; }
   get magSize() { return this.cur.mag; }
-  get owned() { return WEAPONS.filter(w => this.state[w.id].owned).map(w => w.id); }
+  get owned() { return this.defs.filter(w => this.state[w.id].owned).map(w => w.id); }
 
   /** Paquete de munición: rellena un poco todas las armas que se tienen. Devuelve true si algo entró. */
   addAmmoPack(scale = 1) {
     let any = false;
-    for (const w of WEAPONS) {
+    for (const w of this.defs) {
       const s = this.state[w.id];
       if (!s.owned || s.reserve >= w.maxReserve) continue;
       s.reserve = Math.min(w.maxReserve, s.reserve + Math.max(1, Math.round(w.pack * scale)));
@@ -100,7 +120,7 @@ export class Weapon {
 
   give(id) {
     const s = this.state[id];
-    const w = WEAPONS.find(w => w.id === id);
+    const w = this.defs.find(w => w.id === id);
     if (!s.owned) { s.owned = true; s.ammo = w.mag; s.reserve = w.reserve; }
     else s.reserve = Math.min(w.maxReserve, s.reserve + w.reserve);
     this.equip(id);
@@ -110,7 +130,7 @@ export class Weapon {
     if (!this.state[id]?.owned) return false;
     if (this.cur && this.cur.id === id && !instant) return false;
     if (this.cur && this.cur.id !== id) this.prev = this.cur.id;
-    this.cur = WEAPONS.find(w => w.id === id);
+    this.cur = this.defs.find(w => w.id === id);
     for (const k in this.models) this.models[k].visible = k === id;
     this.model = this.models[id];
     this.mag = this.model.getObjectByName('mag');
@@ -149,7 +169,7 @@ export class Weapon {
     // cambio de arma
     if (player.alive) {
       let sw = false;
-      for (const w of WEAPONS) if (input.pressed.has('Digit' + w.key)) sw = this.equip(w.id) || sw;
+      for (const w of this.defs) if (input.pressed.has('Digit' + w.key)) sw = this.equip(w.id) || sw;
       if (input.pressed.has('KeyQ')) sw = this.equip(this.prev) || sw;
       if (input.wheel) sw = this.cycle(input.wheel > 0 ? 1 : -1) || sw;
       if (input.pressed.has('TouchSwitch') || input.pressed.has('PadNext')) sw = this.cycle(1) || sw;
@@ -264,7 +284,7 @@ export class Weapon {
   }
 
   updateCharges(dt, game) {
-    const grav = WEAPONS[2].projectile.gravity;
+    const grav = this.defs[2].projectile.gravity;
     for (let i = this.charges.length - 1; i >= 0; i--) {
       const c = this.charges[i];
       c.life -= dt;
@@ -295,7 +315,7 @@ export class Weapon {
 
   explode(at, game) {
     const { effects, sound, player } = game;
-    const pr = WEAPONS[2].projectile;
+    const pr = this.defs[2].projectile;
     sound.explosion?.();
     effects.burst(at, _v.set(0, 1, 0), 40, 0x9fe8ff, 9, 0.9, 1.6);
     effects.burst(at, _v.set(0, 1, 0), 20, 0xfff4ea, 6, 0.7, 1.2);

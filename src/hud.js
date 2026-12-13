@@ -147,6 +147,7 @@ export class Hud {
     el.vignette.style.opacity = hp <= 30 && player.alive ? '' : this.vig.toFixed(2);
     // puntuación y tiempo
     this.set('score', el.score, 'text', stats.score.toLocaleString('es'));
+    this.set('shards', this.shardsEl || (this.shardsEl = document.getElementById('shards')), 'text', `◆ ${stats.shards}`);
     const s = Math.floor(stats.time);
     this.set('time', el.timer, 'text', `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
     // objetivo

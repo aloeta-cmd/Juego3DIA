@@ -15,6 +15,7 @@ import { StormMission } from './mission2.js';
 import { buildCavernas } from './cavernas.js';
 import { CavernMission } from './mission3.js';
 import { Grapple } from './grapple.js';
+import { loadMeta, saveMeta, hasPerk, renderShop, SHARD_REWARD } from './meta.js';
 import { Hud } from './hud.js';
 import { setupPWA } from './pwa.js';
 import { TouchControls } from './touch.js';
@@ -153,13 +154,16 @@ const game = {
   onEnemyKilled(e) {
     this.stats.kills++;
     this.score(e.cfg.score);
+    this.stats.shards += SHARD_REWARD[e.kind] ?? 2;
+    if (hasPerk(meta, 'vampiro') && player.alive) player.health = Math.min(player.maxHealth, player.health + 4);
     // recompensas
+    const loot = hasPerk(meta, 'botin') ? 1.5 : 1;
     const r = Math.random();
-    const needHp = player.health < 50 ? 0.25 : 0.12;
+    const needHp = (player.health < 50 ? 0.25 : 0.12) * loot;
     if (r < needHp) pickups.spawn('health', e.pos.clone().setY(Math.max(0, e.cfg.flying ? 0 : e.pos.y)));
-    else if (r < needHp + e.cfg.drop * 0.6) pickups.spawn('ammo', e.pos.clone().setY(Math.max(0, e.cfg.flying ? 0 : e.pos.y)));
+    else if (r < needHp + e.cfg.drop * 0.6 * loot) pickups.spawn('ammo', e.pos.clone().setY(Math.max(0, e.cfg.flying ? 0 : e.pos.y)));
   },
-  onBossKilled() { this.mission.onBossKilled(); },
+  onBossKilled() { this.stats.shards += 60; hud.toast('+60 ◆ esquirlas', 'good', 2); this.mission.onBossKilled(); },
   victory() { endGame(true); },
 };
 
@@ -290,7 +294,7 @@ bindSetting('set-motion', 'reduceMotion', 'checked');
 bindSetting('set-cross', 'contrastCrosshair', 'checked');
 bindSetting('set-hud', 'hudScale');
 bindSetting('set-dmgnum', 'damageNumbers', 'checked');
-$('btn-settings').addEventListener('click', () => $('settings').classList.toggle('hidden'));
+$('btn-settings').addEventListener('click', () => { $('settings').classList.toggle('hidden'); $('shop').classList.add('hidden'); });
 applySettings();
 
 // ---------- Táctil / móvil ----------
@@ -397,10 +401,13 @@ function newGame(missionId = game.missionId) {
   pickups.clear();
   effects.clearDecals();
   hud.clearDamage();
+  // progresión: ventajas y mejoras compradas en el Taller
+  player.maxHealth = hasPerk(meta, 'piel') ? 125 : 100;
+  player.speedMul = hasPerk(meta, 'pies') ? 1.12 : 1;
   player.reset();
   grapple.cancel(player);
-  weapon.reset();
-  game.stats = { score: 0, kills: 0, shots: 0, hits: 0, time: 0, damageTaken: 0 };
+  weapon.reset(meta.upgrades, hasPerk(meta, 'recarga') ? 0.7 : 1);
+  game.stats = { score: 0, kills: 0, shots: 0, hits: 0, time: 0, damageTaken: 0, shards: 0 };
   for (const [k, x, y, z] of game.level.pickups) pickups.spawn(k, new THREE.Vector3(x, y, z), { fixed: true });
   game.mission.reset();
   game.started = true;
@@ -451,6 +458,7 @@ function startPlaying() {
   game.state = 'playing';
   $('missions').classList.add('hidden');
   $('difficulty').classList.add('hidden');
+  renderShopButton();
   weapon.view.visible = true;
   overlay.classList.add('hidden');
   hud.show(true);
@@ -488,8 +496,24 @@ function renderDifficulty() {
 document.querySelectorAll('#difficulty button').forEach(b => b.addEventListener('click', () => {
   settings.difficulty = b.dataset.d; saveSettings(settings); renderDifficulty();
 }));
+// Taller (mejoras y ventajas)
+const meta = loadMeta();
+game.meta = meta;
+const shopEl = $('shop');
+$('btn-shop').addEventListener('click', () => {
+  shopEl.classList.toggle('hidden');
+  $('settings').classList.add('hidden');
+  if (!shopEl.classList.contains('hidden')) renderShop(shopEl, meta, () => { sound.pickup(); renderShopButton(); });
+});
+function renderShopButton() {
+  const show = game.state === 'menu' || game.state === 'dead' || game.state === 'won';
+  $('btn-shop').classList.toggle('hidden', !show);
+  $('btn-shop').textContent = `Taller ◆ ${meta.shards}`;
+  if (!show) shopEl.classList.add('hidden');
+}
 renderMissions();
 renderDifficulty();
+renderShopButton();
 
 btnPlay.addEventListener('click', () => {
   if (!game.started || game.state === 'dead' || game.state === 'won' || selectedMission !== game.missionId) newGame(selectedMission);
@@ -504,6 +528,7 @@ input.onLockChange = locked => {
 
 function pause() {
   game.state = 'paused';
+  renderShopButton();
   hud.show(false);
   touch.reset();
   if (!game.touchMode) input.unlock();
@@ -520,6 +545,11 @@ function endGame(won) {
   const s = game.stats;
   if (won) s.score += Math.max(0, Math.round(3000 - s.time * 5)) + Math.round(player.health * 10);
   s.score = Math.round(s.score * game.diff.score);
+  // esquirlas: se conservan siempre; bonificación al completar la misión
+  const bonus = won ? Math.round(80 * game.diff.score) : 0;
+  const earned = s.shards + bonus;
+  meta.shards += earned; meta.total += earned;
+  saveMeta(meta);
   const acc = s.shots ? Math.round((s.hits / s.shots) * 100) : 0;
   const t = Math.floor(s.time);
   const phaseName = game.mission.phaseName();
@@ -538,7 +568,7 @@ function endGame(won) {
       <div class="stat"><b>${acc}%</b><span>PRECISIÓN</span></div>
       <div class="stat"><b>${s.kills}</b><span>BAJAS</span></div>
       <div class="stat"><b>${s.score.toLocaleString('es')}</b><span>PUNTOS${isBest ? ' · ¡RÉCORD!' : ''}</span></div>
-      <div class="rank">${rank}</div>`,
+      <div class="rank">${rank} · <span class="shards-earned">+${earned} ◆ esquirlas${bonus ? ` (incl. ${bonus} por completarla)` : ''}</span></div>`,
   });
   showBest();
   // récords por misión y dificultad (se guardan también las derrotas con su puntuación)
@@ -556,6 +586,7 @@ function endGame(won) {
   }
   renderMissions();
   renderDifficulty();
+  renderShopButton();
   overlay.classList.remove('hidden');
   hud.show(false);
 }

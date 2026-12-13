@@ -15,6 +15,15 @@ npm run preview    # sirve dist/ en http://localhost:4173/Juego3DIA/
 
 WASD moverse · Ratón apuntar · Clic disparar · Espacio saltar · Shift correr · R recargar · 1-3, rueda o Q cambiar de arma · C agacharse · E usar · Esc pausa
 
+## Progresión: esquirlas y Taller
+
+Cada baja da **esquirlas** (◆), la moneda del juego: 2 a 6 según el enemigo, 60 por jefe y una bonificación al completar la misión (mayor en Difícil). Se conservan aunque caigas. En el **Taller** del menú se gastan en:
+
+- **Mejoras por arma** (3 niveles cada una): cargador, cadencia, daño y precisión (en el lanzador, radio de explosión).
+- **Ventajas pasivas** (equipa hasta 2): Piel de sal (+25 de vida), Manos rápidas (recarga -30%), Buscador de botín (+50% de botín), Sed cristalina (cada baja cura 4) y Pies ligeros (+12% de velocidad).
+
+Todo se guarda en el navegador.
+
 ## Mando
 
 Compatible con mandos estándar (Gamepad API): stick izquierdo moverse, stick derecho apuntar (con curva de respuesta), RT disparar, A saltar, X recargar (mantener: usar), B agacharse, Y/RB/LB cambiar de arma, LT correr, Start pausa/jugar. Asistencia de apuntado opcional.

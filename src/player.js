@@ -76,7 +76,7 @@ export class Player {
     // agua salada: frena
     const water = this.level.water;
     this.inWater = !!water && this.pos.y < water.y - 0.05;
-    const speed = (this.crouching ? CROUCH_SPEED : this.sprinting ? SPRINT : WALK) * (this.inWater ? 0.62 : 1);
+    const speed = (this.crouching ? CROUCH_SPEED : this.sprinting ? SPRINT : WALK) * (this.inWater ? 0.62 : 1) * (this.speedMul ?? 1);
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
     // adelante = -Z rotado
     const wx = (mx * cos - my * sin) * speed;
