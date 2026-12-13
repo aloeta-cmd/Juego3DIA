@@ -229,6 +229,11 @@ export class Weapon {
           if (w.pellets === 1 || p % 3 === 0) effects.burst(end, r.normal, w.pellets > 1 ? 2 : 5, r.normal.y > 0.5 && end.y < 0.05 ? 0xeee3da : 0xd8c8bc, 3.5, 0.45, 0.6);
         }
       }
+      // casquillo eyectado hacia la derecha
+      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion);
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion);
+      const cpos = _muzzle.clone().addScaledVector(_d.copy(_muzzle).sub(_o).normalize(), -0.35);
+      effects.burst(cpos, right.multiplyScalar(0.8).addScaledVector(up, 0.6).normalize(), 1, w.pellets > 1 ? 0xff8fb8 : 0xffb050, 2.6, 0.9, w.pellets > 1 ? 0.9 : 0.55);
       if (anyHit) {
         if (game.stats) game.stats.hits++;
         sound.impact(true);

@@ -16,6 +16,7 @@ import { Hud } from './hud.js';
 import { setupPWA } from './pwa.js';
 import { TouchControls } from './touch.js';
 import { makeEnvironment, Dust, addGlows } from './ambience.js';
+import { Post } from './post.js';
 import { loadSettings, saveSettings, resolveQuality, isTouchDevice, DIFFICULTIES } from './settings.js';
 
 const VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev';
@@ -82,6 +83,7 @@ sky.frustumCulled = false;
 camera.add(sky);
 
 const sunDir = new THREE.Vector3(-0.55, 0.32, -0.77).normalize();
+const post = new Post(renderer, scene, camera, { msaa: isTouchDevice() ? 0 : 4 });
 const hemi = new THREE.HemisphereLight(0xffd6c8, 0x6a5068, 0.95);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffc49a, 2.6);
@@ -176,6 +178,7 @@ function applyAtmosphere(a) {
   scene.environmentIntensity = a.envIntensity ?? 0.55;
   dust?.configure(a.dust);
   applyQuality();
+  post.setGrade(a.grade || {});
 }
 
 function loadMission(id) {
@@ -233,6 +236,8 @@ function applyQuality() {
   if (game.level) game.level.mesh.castShadow = quality.shadows;
   for (const e of game.enemies) e.body.castShadow = quality.enemyShadows;
   effects.scale = quality.particles;
+  post.setMode(quality.name);
+  if (atmos?.grade) post.setGrade(atmos.grade);
   scene.fog.far = Math.min(quality.fogFar, atmos?.fogFar ?? 999);
   camera.far = scene.fog.far + 40; camera.updateProjectionMatrix();
   $('set-note').textContent = `Calidad actual: ${quality.name} · resolución ${renderScale.toFixed(2)}x`;
@@ -245,6 +250,7 @@ function applySettings() {
   input.padSens = settings.padSens;
   camera.fov = settings.fov; camera.updateProjectionMatrix();
   player.motion = settings.reduceMotion ? 0 : 1;
+  hud.showDamage = settings.damageNumbers;
   document.body.classList.toggle('hc', settings.contrastCrosshair);
   document.documentElement.style.setProperty('--hud-scale', settings.hudScale);
   input.invertY = settings.invertY;
@@ -276,6 +282,7 @@ bindSetting('set-fov', 'fov');
 bindSetting('set-motion', 'reduceMotion', 'checked');
 bindSetting('set-cross', 'contrastCrosshair', 'checked');
 bindSetting('set-hud', 'hudScale');
+bindSetting('set-dmgnum', 'damageNumbers', 'checked');
 $('btn-settings').addEventListener('click', () => $('settings').classList.toggle('hidden'));
 applySettings();
 
@@ -364,8 +371,8 @@ function dynamicResolution(dt) {
   if (game.state !== 'playing') return;
   if (fps < 50) { slowT += 0.5; fastT = 0; } else if (fps > 58) { fastT += 0.5; slowT = 0; } else { slowT = fastT = 0; }
   const min = game.touchMode ? 0.6 : 0.75;
-  if (slowT >= 2 && renderScale > min) { renderScale = Math.max(min, renderScale - 0.1); renderer.setPixelRatio(renderScale); slowT = 0; }
-  if (fastT >= 6 && renderScale < quality.pixelRatio) { renderScale = Math.min(quality.pixelRatio, renderScale + 0.05); renderer.setPixelRatio(renderScale); fastT = 0; }
+  if (slowT >= 2 && renderScale > min) { renderScale = Math.max(min, renderScale - 0.1); renderer.setPixelRatio(renderScale); post.resize(); slowT = 0; }
+  if (fastT >= 6 && renderScale < quality.pixelRatio) { renderScale = Math.min(quality.pixelRatio, renderScale + 0.05); renderer.setPixelRatio(renderScale); post.resize(); fastT = 0; }
 }
 
 document.addEventListener('visibilitychange', () => { if (document.hidden && game.state === 'playing') pause(); });
@@ -592,7 +599,8 @@ function frame(time) {
   sun.position.copy(player.pos).addScaledVector(sunDir, 80);
   sun.target.position.copy(player.pos);
   input.endFrame();
-  renderer.render(scene, camera);
+  post.setHurt(game.state === 'playing' && player.alive ? Math.max(0, (35 - player.health) / 35) : game.state === 'dead' ? 0.8 : 0);
+  post.render();
 }
 // Relámpagos de la tormenta: destello del cielo y la luz ambiente, trueno con retraso
 let boltT = 4, boltFlash = 0;
@@ -642,6 +650,7 @@ addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  post.resize();
 });
 
 setupPWA();

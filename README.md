@@ -21,7 +21,11 @@ Compatible con mandos estándar (Gamepad API): stick izquierdo moverse, stick de
 
 ## Dificultad, récords y accesibilidad
 
-Fácil, Normal o Difícil (daño recibido, cantidad y vida de los enemigos, regeneración y multiplicador de puntos). Los récords de puntos y tiempo se guardan por misión y dificultad. Ajustes de sensibilidad (ratón, táctil, mando), campo de visión, reducir movimiento, mira de alto contraste y tamaño del HUD.
+Fácil, Normal o Difícil (daño recibido, cantidad y vida de los enemigos, regeneración y multiplicador de puntos). Los récords de puntos y tiempo se guardan por misión y dificultad. Ajustes de sensibilidad (ratón, táctil, mando), campo de visión, reducir movimiento, mira de alto contraste, tamaño del HUD y números de daño.
+
+## Calidad gráfica
+
+Automática según el dispositivo. Alta: sombras completas, bloom a media resolución, gradación de color y MSAA. Media: sombras más baratas y solo gradación. Baja: sin sombras ni postprocesado. La resolución baja sola si los FPS caen de ~50.
 
 ## Móvil
 

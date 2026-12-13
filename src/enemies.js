@@ -204,6 +204,8 @@ export class Enemy {
     this.hp -= dmg;
     this.flash = 1;
     this.hitKick = Math.min(1.5, (this.hitKick || 0) + (this.kind === 'monolito' ? 0.3 : 1));
+    this.pop = 1;
+    this.game.hud?.damageNumber?.(this, point, dmg, this.lastCrit);
     // cobertura básica: herido, busca un sitio fuera de la vista del jugador
     if (this.kind !== 'monolito' && !this.coverUsed && this.hp > 0 && this.hp < this.maxHp * 0.45 && Math.random() < 0.65) this.seekCover();
     this.alert();
@@ -240,10 +242,10 @@ export class Enemy {
   die() {
     this.alive = false;
     if (this.beamMesh) this.beamMesh.visible = false;
-    this.dying = 0.22;
+    // muerte en dos tiempos: destello e hinchazón, luego estalla en cristales
+    this.dying = 0.3;
+    this.shattered = false;
     const g = this.game;
-    g.effects.burst(this.center, _v.set(0, 1, 0), this.kind === 'monolito' ? 40 : 24, this.cfg.body, 6, 1.1, this.kind === 'monolito' ? 2 : 1.4);
-    g.effects.burst(this.coreWorld(_v2), _v.set(0, 1, 0), 8, this.cfg.core, 4, 0.8, 1);
     g.sound.kill();
     g.onEnemyKilled?.(this);
   }
@@ -314,15 +316,35 @@ export class Enemy {
     this.t += dt;
     if (!this.alive) {
       this.dying -= dt;
-      const s = Math.max(0.01, this.dying / 0.22);
-      this.model.scale.setScalar(s);
-      this.model.position.y += dt * 2;
+      if (this.dying > 0.14) {
+        const k = 1 - (this.dying - 0.14) / 0.16;
+        this.bodyMat.emissive.setScalar(0.4 + k * 1.2);
+        this.coreMat.emissiveIntensity = 3 + k * 8;
+        this.model.scale.setScalar(1 + k * 0.18);
+        this.model.rotation.y += dt * 12;
+        this.model.position.x = (Math.random() - 0.5) * 0.06;
+      } else {
+        if (!this.shattered) {
+          this.shattered = true;
+          const big = this.kind === 'monolito';
+          const c = this.center.clone();
+          g.effects.burst(c, _v.set(0, 1, 0), big ? 46 : 28, this.cfg.body, big ? 7 : 6, 1.3, big ? 2.4 : 1.6);
+          g.effects.burst(c, _v.set(0, 1, 0), 10, 0xffffff, 8, 0.5, 0.8);
+          g.effects.burst(this.coreWorld(_v2), _v.set(0, 1, 0), 10, this.cfg.core, 5, 1.0, 1.2);
+          g.effects.flash?.(c, this.cfg.core, big ? 3 : 1.8);
+        }
+        this.model.scale.setScalar(Math.max(0.01, this.dying / 0.14) * 0.6);
+      }
       if (this.dying <= 0) { if (this.beamMesh) g.scene.remove(this.beamMesh); g.scene.remove(this.group); this.bodyMat.dispose(); this.coreMat.dispose(); this.removed = true; }
       return;
     }
     if (this.spawnT > 0) {
       this.spawnT -= dt;
       this.model.scale.setScalar(THREE.MathUtils.smoothstep(1 - this.spawnT / 0.7, 0, 1) * 0.99 + 0.01);
+    } else if (this.pop > 0) {
+      // rebote al recibir un impacto
+      this.pop = Math.max(0, this.pop - dt * 8);
+      this.model.scale.set(1 + this.pop * 0.1, 1 - this.pop * 0.06, 1 + this.pop * 0.1);
     }
 
     const P = g.player;

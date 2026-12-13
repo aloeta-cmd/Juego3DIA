@@ -195,6 +195,7 @@ export function buildRefineria(scene, quality) {
     sky: { top: [0.02, 0.025, 0.05], mid: [0.06, 0.07, 0.12], hor: [0.16, 0.15, 0.22], below: [0.1, 0.1, 0.14], sunCol: [0.12, 0.14, 0.2] },
     sunDir: [0.4, 0.45, -0.6], fog: 0x222634, fogNear: 6, fogFar: 75,
     hemi: [0x6070a0, 0x2a2430, 0.45], sun: [0x9fb4ff, 0.7], exposure: 1.1, envIntensity: 0.3,
+    grade: { bloom: 0.85, saturation: 1.1, vignette: 0.45, contrast: 1.08 },
     dust: { wind: [16, -0.5, 5], size: 0.09, color: 0xd8d4e8, opacity: 0.5, fraction: 1 },
   };
   return {

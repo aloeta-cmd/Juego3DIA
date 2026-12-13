@@ -33,6 +33,48 @@ export class Hud {
     else if (prop === 'width') el.style.width = value;
   }
 
+  /** Número de daño flotante; los impactos casi simultáneos al mismo blanco se suman (escopeta). */
+  damageNumber(target, point, amount, crit) {
+    if (!this.showDamage || !point) return;
+    const now = performance.now();
+    this.dmgNums = this.dmgNums || [];
+    let n = this.dmgNums.find(d => d.target === target && now - d.born < 160 && d.life > 0);
+    if (n) { n.value += amount; n.crit = n.crit || crit; }
+    else {
+      n = this.dmgNums.find(d => d.life <= 0);
+      if (!n) {
+        if (this.dmgNums.length >= 24) n = this.dmgNums.reduce((a, b) => (a.born < b.born ? a : b));
+        else {
+          n = { el: document.createElement('div'), pos: new THREE.Vector3() };
+          n.el.className = 'dmgnum';
+          this.el.markers.appendChild(n.el);
+          this.dmgNums.push(n);
+        }
+      }
+      Object.assign(n, { target, born: now, value: amount, crit, life: 0.85, dx: (Math.random() - 0.5) * 0.6 });
+      n.pos.copy(point);
+    }
+    n.el.textContent = Math.round(n.value);
+    n.el.className = 'dmgnum' + (n.crit ? ' crit' : '');
+  }
+
+  updateDamageNumbers(dt, cam) {
+    if (!this.dmgNums) return;
+    for (const n of this.dmgNums) {
+      if (n.life <= 0) { if (n.el.style.display !== 'none') n.el.style.display = 'none'; continue; }
+      n.life -= dt;
+      n.pos.y += dt * 1.1;
+      n.pos.x += n.dx * dt;
+      _p.copy(n.pos).applyMatrix4(cam.matrixWorldInverse);
+      if (_p.z > 0) { n.el.style.display = 'none'; continue; }
+      _p.copy(n.pos).project(cam);
+      n.el.style.display = '';
+      n.el.style.left = `${((_p.x + 1) / 2) * innerWidth}px`;
+      n.el.style.top = `${((1 - _p.y) / 2) * innerHeight}px`;
+      n.el.style.opacity = Math.min(1, n.life * 2.5).toFixed(2);
+    }
+  }
+
   weaponChanged(w) {
     this.wName.classList.remove('pop'); void this.wName.offsetWidth; this.wName.classList.add('pop');
   }
@@ -136,6 +178,7 @@ export class Hud {
       e.style.opacity = Math.max(0, e._t).toFixed(2);
     }
     this.updateMarkers(game);
+    this.updateDamageNumbers(dt, game.camera);
   }
 
   updateMarkers(game) {

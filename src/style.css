@@ -198,3 +198,6 @@ body.hc #crosshair i { background: #f4ff3a; box-shadow: 0 0 0 1.5px #000; }
 body.hc #crosshair i:nth-child(1), body.hc #crosshair i:nth-child(2) { height: 10px; width: 3px; }
 body.hc #crosshair i:nth-child(3), body.hc #crosshair i:nth-child(4) { width: 10px; height: 3px; }
 #objective, #score-box, #health, #ammo, #boss-bar, #banner, #toasts, #use-prompt { zoom: var(--hud-scale, 1); }
+
+.dmgnum { position: absolute; transform: translate(-50%, -50%); font-weight: 800; font-size: 15px; color: #fff3ea; text-shadow: 0 1px 3px #000, 0 0 6px rgba(0,0,0,.6); pointer-events: none; font-variant-numeric: tabular-nums; }
+.dmgnum.crit { color: #ffd84a; font-size: 20px; }

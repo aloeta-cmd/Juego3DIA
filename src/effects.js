@@ -106,8 +106,17 @@ export class Effects {
   explosion(at, radius) {
     this.initBlasts();
     const b = this.blasts.find(m => m.life <= 0) || this.blasts[0];
+    b.material.color.set(0xbff0ff);
     b.position.copy(at); b.life = 0.45; b.radius = radius; b.visible = true;
     this.blastLight.position.copy(at); this.blastLight.intensity = 40;
+  }
+
+  /** Destello pequeño de color en una muerte. */
+  flash(at, color, radius) {
+    this.initBlasts();
+    const b = this.blasts.find(m => m.life <= 0) || this.blasts[0];
+    b.material.color.set(color);
+    b.position.copy(at); b.life = 0.45; b.radius = radius; b.visible = true;
   }
 
   // La luz se crea al inicio (intensidad 0) para no recompilar shaders en la primera explosión.
@@ -115,7 +124,7 @@ export class Effects {
     if (!this.blasts) {
       this.blasts = [];
       const geo = new THREE.IcosahedronGeometry(1, 2);
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 6; i++) {
         const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xbff0ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
         m.visible = false; m.life = 0;
         this.scene.add(m);
