@@ -16,7 +16,7 @@ import { Hud } from './hud.js';
 import { setupPWA } from './pwa.js';
 import { TouchControls } from './touch.js';
 import { makeEnvironment, Dust, addGlows } from './ambience.js';
-import { loadSettings, saveSettings, resolveQuality, isTouchDevice } from './settings.js';
+import { loadSettings, saveSettings, resolveQuality, isTouchDevice, DIFFICULTIES } from './settings.js';
 
 const VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev';
 const $ = id => document.getElementById(id);
@@ -242,6 +242,11 @@ loadMission(new URLSearchParams(location.search).get('mision') === '2' ? 'refine
 // ---------- Ajustes ----------
 function applySettings() {
   input.sensitivity = settings.sens;
+  input.padSens = settings.padSens;
+  camera.fov = settings.fov; camera.updateProjectionMatrix();
+  player.motion = settings.reduceMotion ? 0 : 1;
+  document.body.classList.toggle('hc', settings.contrastCrosshair);
+  document.documentElement.style.setProperty('--hud-scale', settings.hudScale);
   input.invertY = settings.invertY;
   touch.sens = settings.touchSens;
   sound.setVolume(settings.volume);
@@ -266,10 +271,23 @@ bindSetting('set-invert', 'invertY', 'checked');
 bindSetting('set-volume', 'volume');
 bindSetting('set-fps', 'showFps', 'checked');
 bindSetting('set-music', 'music', 'checked');
+bindSetting('set-pad', 'padSens');
+bindSetting('set-fov', 'fov');
+bindSetting('set-motion', 'reduceMotion', 'checked');
+bindSetting('set-cross', 'contrastCrosshair', 'checked');
+bindSetting('set-hud', 'hudScale');
 $('btn-settings').addEventListener('click', () => $('settings').classList.toggle('hidden'));
 applySettings();
 
 // ---------- Táctil / móvil ----------
+const HELP_PAD = 'Stick izq. moverse · Stick der. apuntar · RT disparar · A saltar · X recargar (mantener: usar) · B agacharse · Y/RB/LB armas · LT correr · Start pausa';
+function setPadMode(on) {
+  if (game.padMode === on) return;
+  game.padMode = on;
+  if (on) { setTouchMode(false); $('help').textContent = HELP_PAD; $('reload-hint').textContent = 'X · Recargar'; }
+}
+input.onPadActive = () => setPadMode(true);
+
 function setTouchMode(on) {
   if (game.touchMode === on) return;
   game.touchMode = on;
@@ -282,8 +300,8 @@ function setTouchMode(on) {
 }
 setTouchMode(isTouchDevice());
 addEventListener('touchstart', () => setTouchMode(true), { passive: true });
-addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') setTouchMode(false); });
-addEventListener('keydown', e => { if (/^(Key[WASD]|Space|Arrow)/.test(e.code)) setTouchMode(false); });
+addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') { setTouchMode(false); setPadMode(false); } });
+addEventListener('keydown', e => { if (/^(Key[WASD]|Space|Arrow)/.test(e.code)) { setTouchMode(false); setPadMode(false); } });
 // iOS: sin zoom por gestos ni doble toque, sin desplazamiento
 for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, e => e.preventDefault());
 document.addEventListener('dblclick', e => e.preventDefault());
@@ -355,6 +373,10 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && gam
 // ---------- Flujo de partida ----------
 function newGame(missionId = game.missionId) {
   loadMission(missionId);
+  game.diffId = settings.difficulty;
+  game.diff = DIFFICULTIES[game.diffId];
+  player.dmgTakenMul = game.diff.dmg;
+  player.regenCap = game.diff.regen;
   for (const e of game.enemies) scene.remove(e.group);
   game.enemies = [];
   projectiles.clear();
@@ -398,6 +420,7 @@ async function enterPlay() {
   sound.setMusic(settings.music);
   lockMsg.textContent = '';
   $('settings').classList.add('hidden');
+  if (game.padMode) { startPlaying(); return; }
   if (game.touchMode) {
     await goFullscreen();
     checkOrientation();
@@ -412,6 +435,7 @@ async function enterPlay() {
 function startPlaying() {
   game.state = 'playing';
   $('missions').classList.add('hidden');
+  $('difficulty').classList.add('hidden');
   weapon.view.visible = true;
   overlay.classList.add('hidden');
   hud.show(true);
@@ -427,14 +451,30 @@ function renderMissions() {
   box.classList.toggle('hidden', !show);
   if (!show) return;
   box.innerHTML = MISSIONS.map((m, i) => `<button class="mission${m.id === selectedMission ? ' sel' : ''}" data-id="${m.id}">
-    <b>${i + 1}. ${m.name}${progress[m.id]?.won ? ' <span class="done">✓</span>' : ''}</b><small>${m.where}</small></button>`).join('');
+    <b>${i + 1}. ${m.name}${progress[m.id]?.won ? ' <span class="done">✓</span>' : ''}</b><small>${m.where}</small>${recordText(m.id)}</button>`).join('');
   box.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
     selectedMission = b.dataset.id;
     if (game.state === 'menu') loadMission(selectedMission); // vista previa de la zona
     renderMissions();
   }));
 }
+function recordText(id) {
+  const r = progress[id]?.records;
+  if (!r) return '';
+  const parts = Object.entries(r).map(([d, v]) => `${DIFFICULTIES[d].name}: ${v.best.toLocaleString('es')} pts${v.time ? ` · ${fmtTime(v.time)}` : ''}`);
+  return `<span class="rec">Récords — ${parts.join(' | ')}</span>`;
+}
+const fmtTime = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+function renderDifficulty() {
+  document.querySelectorAll('#difficulty button').forEach(b => b.classList.toggle('sel', b.dataset.d === settings.difficulty));
+  const show = game.state === 'menu' || game.state === 'dead' || game.state === 'won';
+  $('difficulty').classList.toggle('hidden', !show);
+}
+document.querySelectorAll('#difficulty button').forEach(b => b.addEventListener('click', () => {
+  settings.difficulty = b.dataset.d; saveSettings(settings); renderDifficulty();
+}));
 renderMissions();
+renderDifficulty();
 
 btnPlay.addEventListener('click', () => {
   if (!game.started || game.state === 'dead' || game.state === 'won' || selectedMission !== game.missionId) newGame(selectedMission);
@@ -464,6 +504,7 @@ function endGame(won) {
   touch.reset();
   const s = game.stats;
   if (won) s.score += Math.max(0, Math.round(3000 - s.time * 5)) + Math.round(player.health * 10);
+  s.score = Math.round(s.score * game.diff.score);
   const acc = s.shots ? Math.round((s.hits / s.shots) * 100) : 0;
   const t = Math.floor(s.time);
   const phaseName = game.mission.phaseName();
@@ -485,13 +526,21 @@ function endGame(won) {
       <div class="rank">${rank}</div>`,
   });
   showBest();
+  // récords por misión y dificultad (se guardan también las derrotas con su puntuación)
+  const pm = progress[game.missionId] = progress[game.missionId] || {};
+  pm.records = pm.records || {};
+  const rec = pm.records[game.diffId] || { best: 0 };
+  if (s.score > rec.best) rec.best = s.score;
+  if (won && (!rec.time || s.time < rec.time)) rec.time = Math.floor(s.time);
+  pm.records[game.diffId] = rec;
+  if (won) pm.won = true;
+  localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
   if (won) {
-    progress[game.missionId] = { won: true, best: Math.max(progress[game.missionId]?.best || 0, s.score) };
-    localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
     const i = MISSIONS.findIndex(m => m.id === game.missionId);
     if (MISSIONS[i + 1]) { selectedMission = MISSIONS[i + 1].id; btnPlay.textContent = 'Siguiente misión'; }
   }
   renderMissions();
+  renderDifficulty();
   overlay.classList.remove('hidden');
   hud.show(false);
 }
@@ -504,9 +553,14 @@ const navTargets = [];
 function frame(time) {
   timer.update(time);
   const dt = Math.min(timer.getDelta(), 0.05);
+  input.pollGamepad(dt);
+  if (input.pressed.has('PadStart') || (game.state !== 'playing' && input.pressed.has('PadA'))) {
+    if (game.state === 'playing') pause();
+    else if (!overlay.classList.contains('hidden')) btnPlay.click();
+  }
   if (game.state === 'playing' && game.stats) {
     game.stats.time += player.alive ? dt : 0;
-    if (game.touchMode && settings.aimAssist && player.alive) aimAssist(dt);
+    if ((game.touchMode || game.padMode) && settings.aimAssist && player.alive) aimAssist(dt);
     player.update(dt, input, input.sensitivity);
     weapon.update(dt, input, game);
     // campo de flujo hacia el jugador (o la base de las escaleras si está en la plataforma)

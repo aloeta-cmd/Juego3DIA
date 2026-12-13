@@ -19,7 +19,16 @@ export function autoQuality() {
   return mem <= 2 ? 'media' : 'alta';
 }
 
-const DEFAULTS = { quality: 'auto', sens: 1, touchSens: 1, invertY: false, volume: 0.7, aimAssist: true, music: true, showFps: false };
+const DEFAULTS = {
+  quality: 'auto', sens: 1, touchSens: 1, padSens: 1, invertY: false, volume: 0.7, aimAssist: true, music: true, showFps: false,
+  difficulty: 'normal', fov: 75, reduceMotion: false, hudScale: 1, contrastCrosshair: false,
+};
+
+export const DIFFICULTIES = {
+  facil: { name: 'Fácil', dmg: 0.6, count: 0.75, hp: 0.8, regen: 60, score: 0.75 },
+  normal: { name: 'Normal', dmg: 1, count: 1, hp: 1, regen: 40, score: 1 },
+  dificil: { name: 'Difícil', dmg: 1.4, count: 1.25, hp: 1.25, regen: 0, score: 1.5 },
+};
 
 export function loadSettings() {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; }

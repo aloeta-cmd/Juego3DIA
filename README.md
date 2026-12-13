@@ -15,6 +15,14 @@ npm run preview    # sirve dist/ en http://localhost:4173/Juego3DIA/
 
 WASD moverse · Ratón apuntar · Clic disparar · Espacio saltar · Shift correr · R recargar · 1-3, rueda o Q cambiar de arma · C agacharse · E usar · Esc pausa
 
+## Mando
+
+Compatible con mandos estándar (Gamepad API): stick izquierdo moverse, stick derecho apuntar (con curva de respuesta), RT disparar, A saltar, X recargar (mantener: usar), B agacharse, Y/RB/LB cambiar de arma, LT correr, Start pausa/jugar. Asistencia de apuntado opcional.
+
+## Dificultad, récords y accesibilidad
+
+Fácil, Normal o Difícil (daño recibido, cantidad y vida de los enemigos, regeneración y multiplicador de puntos). Los récords de puntos y tiempo se guardan por misión y dificultad. Ajustes de sensibilidad (ratón, táctil, mando), campo de visión, reducir movimiento, mira de alto contraste y tamaño del HUD.
+
 ## Móvil
 
 Se detecta solo (pantalla táctil o primer toque): joystick izquierdo para moverse, arrastrar en la mitad derecha para apuntar, botones de disparo (mantener = automático), salto, recarga, sprint (o empujar el joystick a fondo) y Usar. Asistencia de apuntado suave, pantalla completa al tocar Jugar, aviso para girar a horizontal, calidad automática con resolución dinámica y ajustes (calidad, sensibilidad, volumen, FPS).

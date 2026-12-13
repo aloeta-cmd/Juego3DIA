@@ -61,7 +61,7 @@ export class Colossus {
     const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), coreMat);
     core.position.set(0, 0.2, -1.05);
     this.torso.add(core);
-    const hp = 1 + 0.1 * (level - 1);
+    const hp = (1 + 0.1 * (level - 1)) * (game.diff?.hp ?? 1);
     this.core = new Part(this, core, 1.15, Math.round(1100 * hp), 0xffc0d8);
     this.core.isCore = true;
     this.shields = [];

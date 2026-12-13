@@ -60,7 +60,7 @@ export class Boss {
     this.pivot.add(coreMesh, this.bubble);
     this.group.add(this.pivot);
 
-    const hpScale = 1 + 0.1 * (level - 1);
+    const hpScale = (1 + 0.1 * (level - 1)) * (game.diff?.hp ?? 1);
     this.core = new Part(this, coreMesh, 2.0, Math.round(800 * hpScale), 0xffc0d8);
     this.core.isCore = true;
     this.shields = [];

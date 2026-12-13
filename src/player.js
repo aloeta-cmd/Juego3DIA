@@ -32,6 +32,9 @@ export class Player {
     this.landKick = 0;
     this.shake = 0;
     this.sinceHurt = 99;
+    this.dmgTakenMul = this.dmgTakenMul ?? 1;
+    this.regenCap = this.regenCap ?? 40;
+    this.motion = this.motion ?? 1;
     this.sprinting = false;
     this.crouching = false;
     this.crouchK = 0;
@@ -88,7 +91,7 @@ export class Player {
     const prevY = this.pos.y;
     const res = moveBody(this.level.boxes, this.pos, this.vel, dt, RADIUS, this.height, { grounded: this.onGround });
     if (res.onGround && !this.onGround && fallSpeed < -6) {
-      this.landKick = Math.min(0.25, -fallSpeed * 0.018);
+      this.landKick = Math.min(0.25, -fallSpeed * 0.018) * this.motion;
       this.onLand?.(-fallSpeed);
     }
     this.onGround = res.onGround;
@@ -111,14 +114,14 @@ export class Player {
     const rec = Math.exp(-dt * 9);
     this.kickPitch *= rec; this.kickYaw *= rec;
 
-    const bobY = Math.sin(this.bobT * 2) * 0.045 * this.bobAmount;
-    const bobX = Math.cos(this.bobT) * 0.03 * this.bobAmount;
+    const bobY = Math.sin(this.bobT * 2) * 0.045 * this.bobAmount * this.motion;
+    const bobX = Math.cos(this.bobT) * 0.03 * this.bobAmount * this.motion;
     const deathDrop = this.alive ? 0 : -1.2;
     this.shake = Math.max(0, this.shake - dt * 2.5);
     // regeneración lenta hasta 40 tras 6 s sin recibir daño
     this.sinceHurt += dt;
-    if (this.alive && this.sinceHurt > 6 && this.health < 40) this.health = Math.min(40, this.health + dt * 4);
-    const sh = this.shake * this.shake * 0.06;
+    if (this.alive && this.sinceHurt > 6 && this.health < this.regenCap) this.health = Math.min(this.regenCap, this.health + dt * 4);
+    const sh = this.shake * this.shake * 0.06 * this.motion;
     const shx = (Math.random() - 0.5) * sh, shy = (Math.random() - 0.5) * sh;
     this.camera.position.set(this.pos.x + bobX * cos + shx, this.camY + bobY - this.landKick + deathDrop + shy, this.pos.z - bobX * sin);
     this.camera.rotation.set(this.pitch + this.kickPitch + shy * 0.5, this.yaw + this.kickYaw + shx * 0.5, (this.alive ? 0 : 0.5) + shx * 0.3, 'YXZ');
@@ -135,6 +138,7 @@ export class Player {
 
   damage(amount, from) {
     if (!this.alive) return;
+    amount *= this.dmgTakenMul;
     this.health = Math.max(0, this.health - amount);
     this.sinceHurt = 0;
     this.onDamage?.(amount, from);

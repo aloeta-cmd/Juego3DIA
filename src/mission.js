@@ -247,7 +247,7 @@ export class Mission {
     const ph = PHASES[this.phase];
     if (!ph) return;
     const alive = g.enemies.filter(e => e.alive).length;
-    const maxAlive = ph.maxAlive[Math.min(ph.maxAlive.length - 1, this.phase === 'valves' ? this.valvesDone : 0)] * g.quality.enemyScale;
+    const maxAlive = ph.maxAlive[Math.min(ph.maxAlive.length - 1, this.phase === 'valves' ? this.valvesDone : 0)] * g.quality.enemyScale * (g.diff?.count ?? 1);
     this.spawnT -= dt;
     if (this.spawnT > 0 || alive >= maxAlive) return;
     this.spawnT = ph.interval * (0.7 + Math.random() * 0.6);

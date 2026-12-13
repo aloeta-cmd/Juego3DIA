@@ -187,3 +187,14 @@ body.touch.portrait #rotate { display: flex; }
 #missions button.mission.sel { border-color: #f2b48a; background: rgba(242,180,138,.18); }
 #missions button.mission .done { color: #7fe0c0; }
 @media (max-height: 460px) { #missions button.mission { min-width: 160px; padding: 6px 10px; } #missions button.mission small { display: none; } }
+
+#difficulty { display: flex; gap: 6px; justify-content: center; align-items: center; margin: 0 auto 16px; flex-wrap: wrap; }
+#difficulty span { font-size: 12px; letter-spacing: .15em; opacity: .7; text-transform: uppercase; margin-right: 4px; }
+#overlay #difficulty button { font-size: 14px; letter-spacing: .04em; padding: 6px 14px; margin: 0; border-width: 1px; border-color: rgba(255,255,255,.25); background: transparent; min-height: 0; }
+#overlay #difficulty button.sel { border-color: #f2b48a; background: rgba(242,180,138,.25); }
+#settings .group { font-size: 11px; letter-spacing: .2em; text-transform: uppercase; opacity: .6; margin-top: 12px; }
+#missions .rec { display: block; font-size: 11px; opacity: .75; margin-top: 3px; color: #ffcf8a; }
+body.hc #crosshair i { background: #f4ff3a; box-shadow: 0 0 0 1.5px #000; }
+body.hc #crosshair i:nth-child(1), body.hc #crosshair i:nth-child(2) { height: 10px; width: 3px; }
+body.hc #crosshair i:nth-child(3), body.hc #crosshair i:nth-child(4) { width: 10px; height: 3px; }
+#objective, #score-box, #health, #ammo, #boss-bar, #banner, #toasts, #use-prompt { zoom: var(--hud-scale, 1); }

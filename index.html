@@ -42,6 +42,7 @@
       <p class="sub" id="overlay-sub">La salina despertó. Los Cristálidos no quieren visitas.</p>
       <div id="results" class="hidden"></div>
       <div id="missions"></div>
+      <div id="difficulty"><span>Dificultad</span><button data-d="facil">Fácil</button><button data-d="normal">Normal</button><button data-d="dificil">Difícil</button></div>
       <div class="buttons">
         <button id="btn-play">Jugar</button>
         <button id="btn-restart" class="secondary hidden">Reiniciar</button>
@@ -51,11 +52,17 @@
         <label>Calidad <select id="set-quality"><option value="auto">Automática</option><option value="baja">Baja</option><option value="media">Media</option><option value="alta">Alta</option></select></label>
         <label>Sensibilidad ratón <input type="range" id="set-sens" min="0.2" max="3" step="0.05" /></label>
         <label>Sensibilidad táctil <input type="range" id="set-touch" min="0.3" max="3" step="0.05" /></label>
-        <label>Asistencia de apuntado (táctil) <input type="checkbox" id="set-assist" /></label>
+        <label>Sensibilidad mando <input type="range" id="set-pad" min="0.3" max="3" step="0.05" /></label>
+        <label>Campo de visión (FOV) <input type="range" id="set-fov" min="60" max="105" step="1" /></label>
+        <label>Asistencia de apuntado (táctil y mando) <input type="checkbox" id="set-assist" /></label>
         <label>Invertir eje Y <input type="checkbox" id="set-invert" /></label>
         <label>Volumen <input type="range" id="set-volume" min="0" max="1" step="0.05" /></label>
         <label>Música <input type="checkbox" id="set-music" /></label>
         <label>Mostrar FPS <input type="checkbox" id="set-fps" /></label>
+        <p class="group">Accesibilidad</p>
+        <label>Reducir movimiento (sin balanceo ni temblor) <input type="checkbox" id="set-motion" /></label>
+        <label>Mira de alto contraste <input type="checkbox" id="set-cross" /></label>
+        <label>Tamaño del HUD <input type="range" id="set-hud" min="0.8" max="1.4" step="0.05" /></label>
         <p class="note" id="set-note"></p>
       </div>
       <p class="help" id="help">WASD moverse · Ratón apuntar · Clic disparar · Espacio saltar · Shift correr · R recargar · 1-3/rueda/Q armas · C agacharse · E usar · Esc pausa</p>

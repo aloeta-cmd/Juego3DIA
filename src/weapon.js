@@ -152,7 +152,8 @@ export class Weapon {
       for (const w of WEAPONS) if (input.pressed.has('Digit' + w.key)) sw = this.equip(w.id) || sw;
       if (input.pressed.has('KeyQ')) sw = this.equip(this.prev) || sw;
       if (input.wheel) sw = this.cycle(input.wheel > 0 ? 1 : -1) || sw;
-      if (input.pressed.has('TouchSwitch')) sw = this.cycle(1) || sw;
+      if (input.pressed.has('TouchSwitch') || input.pressed.has('PadNext')) sw = this.cycle(1) || sw;
+      if (input.pressed.has('PadPrev')) sw = this.cycle(-1) || sw;
       if (sw) { sound.weaponSwitch?.(); game.hud?.weaponChanged?.(this); }
     }
 
@@ -322,7 +323,7 @@ export class Weapon {
     this.light.intensity = on ? 6 : 0;
     this.kick *= Math.exp(-dt * (this.cur.pellets > 1 || this.cur.projectile ? 8 : 14));
 
-    const bob = player.bobAmount;
+    const bob = player.bobAmount * player.motion;
     const bt = player.bobT;
     this.sway.x += (Math.max(-60, Math.min(60, input.lastLookX)) * -0.0004 - this.sway.x) * Math.min(1, dt * 10);
     this.sway.y += (Math.max(-60, Math.min(60, input.lastLookY)) * 0.0004 - this.sway.y) * Math.min(1, dt * 10);

@@ -135,7 +135,7 @@ export class Enemy {
     this.shardColor = this.cfg.body;
 
     const scale = 1 + 0.07 * (level - 1);
-    this.maxHp = Math.round(this.cfg.hp * scale);
+    this.maxHp = Math.round(this.cfg.hp * scale * (game.diff?.hp ?? 1));
     this.hp = this.maxHp;
     this.dmgScale = 1 + 0.05 * (level - 1);
     this.pos = this.group.position;
