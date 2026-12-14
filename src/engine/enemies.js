@@ -3,107 +3,14 @@
 //  Prisma: flota, mantiene distancia y dispara gotas de salmuera.
 //  Monolito: lento y duro, embiste.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { buildEnemyModel } from './enemyModels.js';
 import { moveBody, lineOfSight, raycastWorld } from './physics.js';
 import { ENEMIES } from '../content/index.js';
 
 export const TYPES = ENEMIES; // estadísticas en src/content/enemies.json
 
-// ---------- Modelos ----------
-function colored(geo, hex, jitter = 0.08) {
-  let g = geo.index ? geo.toNonIndexed() : geo;
-  g.deleteAttribute('uv');
-  const n = g.attributes.position.count;
-  const arr = new Float32Array(n * 3);
-  const c = new THREE.Color(hex);
-  for (let i = 0; i < n; i += 3) {
-    const k = 1 + (Math.random() - 0.5) * 2 * jitter;
-    for (let j = 0; j < 3 && i + j < n; j++) {
-      arr[(i + j) * 3] = c.r * k;
-      arr[(i + j) * 3 + 1] = c.g * k;
-      arr[(i + j) * 3 + 2] = c.b * k;
-    }
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
-  return g;
-}
-const T = (g, { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1 } = {}) => {
-  g.scale(sx, sy, sz);
-  g.rotateX(rx);
-  g.rotateY(ry);
-  g.rotateZ(rz);
-  g.translate(x, y, z);
-  return g;
-};
-
-const MODELS = {};
+// ---------- Modelos (ver enemyModels.js) ----------
 const LOD_FAR = 36; // a partir de esta distancia se usa el modelo simple
-
-/** Modelo simple para la distancia (nivel de detalle): un cristal alargado del color del cuerpo. */
-function lowModel(cfg) {
-  const h = cfg.hitMax - cfg.hitMin;
-  return colored(T(new THREE.OctahedronGeometry(cfg.radius * 1.15, 0), { y: cfg.hitMin + h / 2, sy: h / (cfg.radius * 2.3) }), cfg.body, 0.04);
-}
-
-function buildModels() {
-  if (MODELS.esquirla) return;
-  // Esquirla: cuerpo de octaedro con patas de púa
-  {
-    const parts = [colored(T(new THREE.OctahedronGeometry(0.42, 0), { y: 0.78, sy: 1.25, sz: 1.3 }), 0xd5eef4)];
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-      parts.push(
-        colored(
-          T(new THREE.ConeGeometry(0.09, 0.85, 4), { rx: Math.PI, rz: Math.cos(a) * 0.6, x: Math.cos(a) * 0.38, z: Math.sin(a) * 0.38, y: 0.38 }),
-          0x9fc3cf,
-        ),
-      );
-    }
-    parts.push(colored(T(new THREE.ConeGeometry(0.12, 0.6, 4), { y: 1.25, z: 0.15, rx: -0.4 }), 0xeefaff));
-    parts.push(colored(T(new THREE.ConeGeometry(0.08, 0.45, 4), { y: 1.1, z: 0.38, x: 0.18, rx: -0.9, rz: -0.3 }), 0xeefaff));
-    parts.push(colored(T(new THREE.ConeGeometry(0.08, 0.45, 4), { y: 1.1, z: 0.38, x: -0.18, rx: -0.9, rz: 0.3 }), 0xeefaff));
-    MODELS.esquirla = { body: mergeGeometries(parts), core: new THREE.IcosahedronGeometry(0.16, 0) };
-  }
-  // Prisma: cristal bipiramidal con anillo
-  {
-    const parts = [
-      colored(T(new THREE.CylinderGeometry(0.45, 0.45, 0.6, 3), { y: 0.75 }), 0xc6dcf2),
-      colored(T(new THREE.ConeGeometry(0.45, 0.5, 3), { y: 1.3 }), 0xe6f2ff),
-      colored(T(new THREE.ConeGeometry(0.45, 0.6, 3), { y: 0.15, rx: Math.PI }), 0xa9c0db),
-      colored(T(new THREE.TorusGeometry(0.75, 0.05, 4, 10), { y: 0.75, rx: Math.PI / 2 }), 0xffd0a8, 0.02),
-    ];
-    MODELS.prisma = { body: mergeGeometries(parts), core: new THREE.IcosahedronGeometry(0.22, 0) };
-  }
-  // Monolito: losa con cristales en los hombros
-  {
-    const parts = [
-      colored(T(new THREE.CylinderGeometry(0.62, 0.8, 2.2, 4), { y: 1.3, ry: Math.PI / 4, sz: 0.62 }), 0xb9c7d6),
-      colored(T(new THREE.BoxGeometry(0.35, 1.3, 0.35), { x: -0.85, y: 1.2, rz: 0.12 }), 0x96a6b8),
-      colored(T(new THREE.BoxGeometry(0.35, 1.3, 0.35), { x: 0.85, y: 1.2, rz: -0.12 }), 0x96a6b8),
-      colored(T(new THREE.BoxGeometry(0.4, 0.5, 0.45), { x: -0.35, y: 0.25 }), 0x8395a8),
-      colored(T(new THREE.BoxGeometry(0.4, 0.5, 0.45), { x: 0.35, y: 0.25 }), 0x8395a8),
-    ];
-    for (const [x, rz] of [
-      [-0.55, 0.5],
-      [-0.35, 0.15],
-      [0.45, -0.35],
-      [0.65, -0.6],
-      [0.1, 0],
-    ]) {
-      parts.push(colored(T(new THREE.ConeGeometry(0.16, 0.9, 4), { x, y: 2.6, rz, z: 0.05 }), 0xe6f4ff));
-    }
-    MODELS.monolito = { body: mergeGeometries(parts), core: new THREE.OctahedronGeometry(0.28, 0) };
-  }
-  // Espejismo: láminas de cristal cruzadas que flotan
-  {
-    const parts = [
-      colored(T(new THREE.OctahedronGeometry(0.5, 0), { y: 1.3, sx: 0.12, sy: 1.6 }), 0xe8e0ff),
-      colored(T(new THREE.OctahedronGeometry(0.5, 0), { y: 1.3, sz: 0.12, sy: 1.6, ry: 0.3 }), 0xd8f0ff),
-      colored(T(new THREE.OctahedronGeometry(0.3, 0), { y: 0.55, sy: 1.4, sx: 0.5 }), 0xf0d8ff),
-    ];
-    MODELS.espejismo = { body: mergeGeometries(parts), core: new THREE.OctahedronGeometry(0.2, 0) };
-  }
-}
 
 const _v = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
@@ -113,14 +20,13 @@ const _pe = new THREE.Vector3();
 
 export class Enemy {
   constructor(kind, game, level = 1) {
-    buildModels();
     this.kind = kind;
     this.cfg = TYPES[kind];
     this.game = game;
-    const m = MODELS[kind];
-    this.bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.3, metalness: 0.15, emissive: 0x000000 });
+    this.rig = buildEnemyModel(kind, this.cfg, { shadows: !!game.quality?.enemyShadows });
+    this.bodyMat = this.rig.shell;
+    this.coreMat = this.rig.glow;
     if (kind === 'espejismo') {
-      Object.assign(this.bodyMat, { transparent: true, opacity: 0.45, depthWrite: false, roughness: 0.05, metalness: 0.6 });
       this.beamMesh = new THREE.Mesh(
         new THREE.CylinderGeometry(0.03, 0.03, 1, 5, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2),
         new THREE.MeshBasicMaterial({ color: 0xc0a0ff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }),
@@ -128,19 +34,12 @@ export class Enemy {
       this.beamMesh.visible = false;
       this.blinkT = 2 + Math.random() * 2;
     }
-    this.coreMat = new THREE.MeshStandardMaterial({ color: this.cfg.core, emissive: this.cfg.core, emissiveIntensity: 1.5, flatShading: true });
     this.group = new THREE.Group();
     this.group.rotation.order = 'YXZ';
-    this.model = new THREE.Group();
-    this.body = new THREE.Mesh(m.body, this.bodyMat);
-    this.core = new THREE.Mesh(m.core, this.coreMat);
-    this.core.position.set(0, this.cfg.coreY, this.cfg.coreZ);
-    m.low ??= lowModel(this.cfg);
-    this.geoFull = m.body;
-    this.geoLow = m.low;
+    this.model = this.rig.root;
+    this.body = this.rig.body;
+    this.core = this.rig.core;
     this.far = false;
-    this.body.castShadow = !!game.quality?.enemyShadows;
-    this.model.add(this.body, this.core);
     this.group.add(this.model);
     this.shardColor = this.cfg.body;
 
@@ -391,11 +290,13 @@ export class Enemy {
       this.dying -= dt;
       if (this.dying > 0.14) {
         const k = 1 - (this.dying - 0.14) / 0.16;
-        this.bodyMat.emissive.setScalar(0.4 + k * 1.2);
+        // se carga de luz y tiembla antes de romperse
+        this.bodyMat.emissive.setScalar(0.25 + k * 0.6);
         this.coreMat.emissiveIntensity = 3 + k * 8;
-        this.model.scale.setScalar(1 + k * 0.18);
-        this.model.rotation.y += dt * 12;
+        this.model.scale.setScalar(1 + k * 0.12);
+        this.model.rotation.y += dt * 4;
         this.model.position.x = (Math.random() - 0.5) * 0.06;
+        this.rig.setDissolve(k * 0.25);
       } else {
         if (!this.shattered) {
           this.shattered = true;
@@ -406,13 +307,16 @@ export class Enemy {
           g.effects.burst(this.coreWorld(_v2), _v.set(0, 1, 0), 10, this.cfg.core, 5, 1.0, 1.2);
           g.effects.flash?.(c, this.cfg.core, big ? 3 : 1.8);
         }
-        this.model.scale.setScalar(Math.max(0.01, this.dying / 0.14) * 0.6);
+        // disolución por celdas con borde brillante mientras se esparcen las partículas
+        const d = 1 - this.dying / 0.14;
+        this.rig.setDissolve(0.25 + d * 0.8);
+        this.model.position.y += dt * (this.cfg.flying ? -2 : 0.6);
+        if (this.rig.far) this.model.scale.setScalar(Math.max(0.01, 1 - d));
       }
       if (this.dying <= 0) {
         if (this.beamMesh) g.scene.remove(this.beamMesh);
         g.scene.remove(this.group);
-        this.bodyMat.dispose();
-        this.coreMat.dispose();
+        this.rig.dispose();
         this.removed = true;
       }
       return;
@@ -437,9 +341,7 @@ export class Enemy {
     const far = dist > LOD_FAR && this.spawnT <= 0;
     if (far !== this.far) {
       this.far = far;
-      this.body.geometry = far ? this.geoLow : this.geoFull;
-      this.core.visible = !far;
-      this.body.castShadow = !far && !!g.quality?.enemyShadows;
+      this.rig.setFar(far);
     }
 
     // Percepción (escalonada)
@@ -463,7 +365,7 @@ export class Enemy {
 
     this.cd -= dt;
     this.flash = Math.max(0, this.flash - dt * 6);
-    this.bodyMat.emissive.setScalar(this.flash * 0.7);
+    this.bodyMat.emissive.copy(this.rig.baseEmissive).addScalar(this.flash * 0.7);
 
     if (this.coverT > 0) {
       // retirada a cubierto
@@ -478,6 +380,7 @@ export class Enemy {
     else if (this.cfg.flying) this.updatePrisma(dt, dist, dist3, dx, dz);
     else if (this.kind === 'monolito') this.updateMonolito(dt, dist, dist3, dx, dz);
     else this.updateEsquirla(dt, dist, dist3, dx, dz);
+    if (!this.far) this.rig.animate(this, dt); // patas, brazos, campana y fragmentos
     this.hitKick = Math.max(0, (this.hitKick || 0) - dt * 6);
     this.group.rotation.x = -this.hitKick * 0.22;
 
@@ -582,7 +485,7 @@ export class Enemy {
     m.position.y = Math.abs(Math.sin(this.t * 14)) * 0.08 * Math.min(1, sp / 4);
     m.rotation.x = this.act === 'lunge' ? -0.5 : -Math.min(0.25, sp * 0.03);
     m.rotation.z = Math.sin(this.t * 14) * 0.06 * Math.min(1, sp / 4);
-    this.coreMat.emissiveIntensity = 1.4 + Math.sin(this.t * 6) * 0.4;
+    this.coreMat.emissiveIntensity = this.act === 'lunge' ? 5 : 1.4 + Math.sin(this.t * 6) * 0.4;
   }
 
   // ---------- Espejismo ----------
@@ -591,8 +494,7 @@ export class Enemy {
       P = g.player;
     const m = this.model;
     m.position.y = 0.15 + Math.sin(this.t * 2) * 0.12;
-    m.rotation.y += dt * 0.8;
-    this.bodyMat.opacity = 0.3 + Math.sin(this.t * 3) * 0.1 + this.flash * 0.4;
+    this.bodyMat.opacity = 0.62 + Math.sin(this.t * 3) * 0.12 + this.flash * 0.3;
     if (this.state === 'patrol') {
       this.patrol(dt, 0.5);
       return;
@@ -751,8 +653,7 @@ export class Enemy {
         }
       }
     }
-    this.model.rotation.y += dt * 1.2;
-    this.model.rotation.z = Math.sin(this.t * 1.3) * 0.12;
+    this.model.rotation.z = Math.sin(this.t * 1.3) * 0.08;
   }
 
   fire() {
