@@ -508,9 +508,29 @@ function applySettings() {
   $('fps').classList.toggle('hidden', !settings.showFps);
   sound.setMusic(settings.music);
 }
+// valor visible a la derecha de cada deslizador (como en los ajustes de audio de apps premium)
+const rangeText = el => {
+  const v = Number(el.value);
+  if (el.id === 'set-fov') return `${Math.round(v)}°`;
+  if (el.id === 'set-hud' || Number(el.max) === 1) return `${Math.round(v * 100)}%`;
+  return `${v.toFixed(2).replace(/0$/, '')}×`;
+};
+const showRange = el => {
+  let out = el.nextElementSibling;
+  if (!out || out.tagName !== 'OUTPUT') {
+    out = document.createElement('output');
+    out.className = 'range-val';
+    el.after(out);
+  }
+  out.textContent = rangeText(el);
+};
 const bindSetting = (id, key, prop = 'value', parse = Number) => {
   const el = $(id);
   el[prop] = settings[key];
+  if (el.type === 'range') {
+    showRange(el);
+    el.addEventListener('input', () => showRange(el));
+  }
   el.addEventListener('input', () => {
     settings[key] = prop === 'checked' ? el.checked : parse(el.value);
     saveSettings(settings);
@@ -780,6 +800,42 @@ showBest();
 const setBtn = (btn, text) => {
   (btn.querySelector('span') || btn).textContent = text;
 };
+
+/** La cifra sube de 0 a su valor (≈0,9 s, con frenada); sin animación si se pidió reducir movimiento. */
+function countUp(el) {
+  const to = Number(el?.dataset.count);
+  if (!el || !Number.isFinite(to) || settings.reduceMotion) return;
+  const t0 = performance.now();
+  const step = now => {
+    const k = Math.min(1, (now - t0) / 900);
+    el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))).toLocaleString('es');
+    if (k < 1 && el.isConnected) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+/** Tarjeta de la pausa: tiempo grande, objetivo con su progreso y el marcador de la partida. */
+function pauseCard() {
+  const s = game.stats;
+  const o = game.mission.objectiveText();
+  const prog = Number.isFinite(o.progress) ? Math.round(Math.min(1, Math.max(0, o.progress)) * 100) : null;
+  return `
+    <div class="pause-card">
+      <div class="pc-time"><span>TIEMPO</span><b>${fmtTime(s.time)}</b></div>
+      <div class="pc-obj">
+        <span>OBJETIVO</span>
+        <b>${o.title}</b>
+        ${o.detail ? `<small>${o.detail}</small>` : ''}
+        ${prog !== null ? `<div class="pc-bar"><i style="width:${prog}%"></i></div>` : ''}
+      </div>
+      <div class="pc-row">
+        <div><b>${s.score.toLocaleString('es')}</b><span>PUNTOS</span></div>
+        <div><b>${s.kills}</b><span>BAJAS</span></div>
+        <div><b>◆ ${s.shards}</b><span>ESQUIRLAS</span></div>
+      </div>
+    </div>`;
+}
+
 function setOverlay({ title, sub, play, restart, results, cls = '' }) {
   overlay.className = cls;
   $('overlay-title').textContent = title;
@@ -1083,10 +1139,11 @@ function pause() {
   hud.show(false);
   touch.reset();
   if (!game.touchMode) input.unlock();
-  setOverlay({ title: 'PAUSA', sub: `${game.missionDef.name} · ${game.mission.objectiveText().title}`, play: 'Continuar', restart: true });
+  setOverlay({ title: 'PAUSA', sub: game.missionDef.name, play: 'Continuar', restart: true, results: pauseCard(), cls: 'paused' });
   overlay.classList.remove('hidden');
 }
 game.pause = pause;
+game.endGame = won => endGame(won); // para las capturas automáticas
 
 function endGame(won) {
   if (game.state === 'dead' || game.state === 'won') return;
@@ -1129,13 +1186,19 @@ function endGame(won) {
     sub: won ? game.mission.winText : 'La sal reclama otra silueta.',
     play: won ? 'Jugar otra vez' : 'Reintentar',
     restart: false,
+    // la puntuación es la protagonista (cifra grande que sube), luego tres datos y el botín
     results: `
-      <div class="stat"><b>${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</b><span>TIEMPO</span></div>
+      <div class="res-hero">
+        <span class="res-label">PUNTOS</span>
+        <b class="res-score" data-count="${s.score}">${s.score.toLocaleString('es')}</b>
+        ${isBest ? '<span class="res-chip best">¡RÉCORD!</span>' : `<span class="res-chip"><span>MEJOR</span> <i>${best.score.toLocaleString('es')}</i></span>`}
+      </div>
+      <div class="stat"><b>${fmtTime(t)}</b><span>TIEMPO</span></div>
       <div class="stat"><b>${acc}%</b><span>PRECISIÓN</span></div>
       <div class="stat"><b>${s.kills}</b><span>BAJAS</span></div>
-      <div class="stat"><b>${s.score.toLocaleString('es')}</b><span>PUNTOS${isBest ? ' · ¡RÉCORD!' : ''}</span></div>
       <div class="rank">${rank} · <span class="shards-earned">+${earned} ◆ esquirlas${bonus ? ` (incl. ${bonus} por completarla)` : ''}</span></div>`,
   });
+  countUp($('results').querySelector('.res-score'));
   showBest();
   // récords por misión y dificultad (se guardan también las derrotas con su puntuación)
   const pm = (progress[game.missionId] = progress[game.missionId] || {});

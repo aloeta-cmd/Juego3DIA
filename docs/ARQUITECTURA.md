@@ -11,6 +11,7 @@ src/
 │   ├── player.js        Controlador en primera persona
 │   ├── weapon.js        Arsenal (lee src/content/weapons.json)
 │   ├── enemies.js       IA de los Cristálidos y proyectiles (lee enemies.json)
+│   ├── enemyModels.js   modelos y animación por partes de los Cristálidos
 │   ├── bossPart.js      Pieza de jefe dañable (núcleo/escudo)
 │   ├── builder.js       Construcción de niveles fusionados + colisiones
 │   ├── levelcheck.js    Saneado de niveles (puntos dentro de la geometría)
@@ -56,9 +57,10 @@ Devuelve un objeto con: `boxes` (Box3 de colisión), `spawns`, `pickups` (`[tipo
 ### Un enemigo nuevo
 
 1. Añade su entrada en `content/enemies.json` (vida, velocidad, colores `#rrggbb`, alturas de impacto…).
-2. Si su comportamiento es nuevo, añade su rama en `Enemy.update` y su modelo en `buildModels` (`engine/enemies.js`).
-3. Úsalo en la mezcla `mix` de `content/directors.json` y dale recompensa en `progression.json → shardReward`.
-4. `npm test` comprueba que las mezclas suman 1 y que los nombres existen.
+2. Si su comportamiento es nuevo, añade su rama en `Enemy.update` (`engine/enemies.js`) y su modelo en `BUILDERS` y `ANIMATE` (`engine/enemyModels.js`): cuerpo, partes con pivote, ojos o núcleo emisivo y modelo lejano. La prueba `enemyModels.test.js` comprueba el presupuesto (≤ 1000 triángulos, 2 draw calls).
+3. Revisa el aspecto con la hoja de concepto: `npx vite` y abre `/Juego3DIA/tools/concepto/`.
+4. Úsalo en la mezcla `mix` de `content/directors.json` y dale recompensa en `progression.json → shardReward`.
+5. `npm test` comprueba que las mezclas suman 1 y que los nombres existen.
 
 ### Un arma nueva
 
@@ -72,9 +74,11 @@ Añade su definición en `content/weapons.json` (tecla libre, cargador, cadencia
 4. No hay que tocar `main.js`: el registro la descubre y Vite crea su fragmento.
 
 ### Consejos de carga
+
 Añade frases a `content/tips.json` (y su traducción en `content/i18n/en.json`; la prueba de contenido lo comprueba).
 
 ### Un nivel nuevo sin código (editor)
+
 1. Abre el juego con `?editor` (por ejemplo `http://localhost:4173/Juego3DIA/?editor`).
 2. Coloca cajas, escalones (no bloquean la navegación), cilindros, cristales, farolas, puntos de aparición, botín, anclajes del gancho y el inicio. Elige el ambiente (salina, refinería, cavernas o núcleo).
 3. El panel «Validación» avisa de objetos dentro de la geometría, falta de apariciones o elementos fuera de la arena. «Probar ▶» lo juega al momento en modo Oleadas.
@@ -109,15 +113,16 @@ La CI (`.github/workflows/ci.yml`) ejecuta todo en cada PR; el despliegue (`depl
 
 Medido con `window.__perf()` (draw calls, triángulos, geometrías, texturas, programas) en partida, calidad baja:
 
-| Zona | Draw calls antes → después (v1.5) | Triángulos antes → después |
-|---|---|---|
-| Salina | 84 → 43 | 22 200 → 10 600 |
-| Refinería | 64 → 31 | 19 700 → 8 500 |
-| Cavernas | 76 → 45 | 18 300 → 7 100 |
-| Núcleo | 55 → 25 | 15 600 → 4 400 |
+| Zona      | Draw calls antes → después (v1.5) | Triángulos antes → después |
+| --------- | --------------------------------- | -------------------------- |
+| Salina    | 84 → 43                           | 22 200 → 10 600            |
+| Refinería | 64 → 31                           | 19 700 → 8 500             |
+| Cavernas  | 76 → 45                           | 18 300 → 7 100             |
+| Núcleo    | 55 → 25                           | 15 600 → 4 400             |
 
 - Halos de farolas y nidos en una sola nube de puntos; botín y proyectiles con mallas instanciadas que solo dibujan las instancias activas; modelo del arma fusionado por material.
 - Nivel de detalle en enemigos: a partir de 36 m se usa un modelo simple, sin núcleo ni sombra.
+- Cada enemigo es una sola malla: cuerpo y partes fusionados con un atributo `aPart`; el shader de vértices aplica una matriz por parte (patas, brazos, tentáculos, fragmentos). La sombra usa la misma pose (`customDepthMaterial`). La muerte es una disolución por celdas en el shader de fragmentos.
 - Texturas: todas se generan por código al cargar (lienzo 2D, potencias de dos, con mipmaps). No hay imágenes en archivo, así que la compresión KTX2/Basis no aportaría nada hoy; si se añaden texturas en archivo, la vía prevista es `KTX2Loader` con el transcodificador Basis en `public/`.
 - La prueba de humo falla si la misión final supera 60 draw calls o 40 000 triángulos en calidad baja.
 

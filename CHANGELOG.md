@@ -2,6 +2,32 @@
 
 Todas las versiones de Salinar. Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versionado semántico.
 
+## [1.6.0] — 2026-12-14 · Enemigos con carácter
+
+### Cambiado
+
+- Los cuatro Cristálidos tienen un modelo nuevo con silueta orgánica y legible, sin cajas ni cilindros básicos. Usan geometría de torno, cápsulas, tubos sobre curvas y poliedros deformados (`engine/enemyModels.js`).
+  - **Esquirla**: insecto de caparazón frambuesa, seis patas que se alternan al correr, espinas de cristal y tres ojos ámbar.
+  - **Prisma**: medusa cobalto con corona de cristal, tentáculos que laten y núcleo naranja colgando bajo la campana.
+  - **Monolito**: gólem de basalto encorvado, brazos que alza para embestir y golpear, cristales en la espalda y visor de magma.
+  - **Espejismo**: huso de vidrio lila con máscara y fragmentos que orbitan y se cierran al cargar el rayo.
+- Paleta que contrasta con la Salina y un detalle emisivo (ojos, visor o núcleo) que guía la vista. El sombreado y la escena no cambian.
+- Animación por partes: respiración, paso o flotación, amago antes de cada ataque, destello y retroceso al recibir daño, y disolución por celdas con borde brillante y partículas al morir.
+- Interfaces pulidas a partir de referencias de Mobbin (ver `docs/UI.md`):
+  - resultados con la puntuación como cifra protagonista que sube, chip de récord y tres datos de apoyo;
+  - pausa con tarjeta de progreso (tiempo grande, objetivo con barra, puntos, bajas y esquirlas);
+  - ajustes con encabezados claros y el valor de cada deslizador a la vista;
+  - entrada escalonada de las misiones y cifras de ancho fijo en el HUD.
+
+### Rendimiento
+
+- Cada enemigo es una sola malla animada en el shader: 2 draw calls (y 1 de sombra), igual que antes. Presupuesto de 1000 triángulos de cerca y 60 con el modelo lejano, comprobado en las pruebas.
+- Con 12 enemigos a la vista: calidad baja 63 → 62 draw calls y 11,7k → 19,2k triángulos; calidad alta 100 → 94 draw calls y 20,3k → 33,7k triángulos. 60 FPS antes y después (ver `docs/enemigos/README.md`).
+
+### Añadido
+
+- Hoja de concepto antes/después renderizada con el motor (`tools/concepto/`, `docs/enemigos/concepto.png`) y capturas en partida en `docs/enemigos/` y `docs/ui/`.
+
 ## [1.5.0] — 2026-12-13 · Optimización y editor de niveles
 
 ### Añadido
