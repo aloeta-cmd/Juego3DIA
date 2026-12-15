@@ -2,8 +2,9 @@
 // Torre del faro en el centro, depósitos gigantes, cintas transportadoras,
 // naves de procesado y vetas de cristal luminoso.
 import * as THREE from 'three';
-import { createBuilder, mulberry32 } from '../../engine/builder.js';
+import { createBuilder } from '../../engine/builder.js';
 import { ATMOSPHERES } from '../../content/index.js';
+import layout from './layout.json';
 
 const A = 50;
 const C = {
@@ -25,83 +26,121 @@ const C = {
   teal: 0x3d6a74,
 };
 
-const KEEP_CLEAR = [
-  [-36, 0],
-  [36, 5],
-  [-22, -42],
-  [43, 42],
-  [-40, -36],
-  [40, -32],
-  [-38, 38],
-];
-
 export function buildRefineria(scene, quality) {
-  const B = createBuilder(4242);
+  const atmos = ATMOSPHERES.refineria;
+  const B = createBuilder(4242, {
+    quality,
+    salt: 0xb9b4c2,
+    saltAmount: 0.45,
+    ground: {
+      crust: { plate: 0x9d99aa, rim: 0xc4c0cc, crack: 0x54526a, stains: 0x6d6c88 },
+      tints: [0x97929f, 0x6f6c82],
+      roughness: 0.6,
+      metalness: 0.15,
+    },
+  });
   const { rng } = B;
 
-  // ---------- Perímetro (con portón norte de extracción) ----------
+  // ---------- Borde: acantilado negro de sal vieja, con el portón norte ----------
   const wallH = 6;
-  B.box(-28, 0, -A - 0.5, 46, wallH, 1, C.metal);
-  B.box(28, 0, -A - 0.5, 46, wallH, 1, C.metal);
-  B.box(0, 4, -A - 0.5, 10, 2, 1, C.metalD); // dintel del portón
-  B.box(0, 0, -A - 1.6, 10, wallH, 1, C.metalD); // portón cerrado detrás
-  B.box(0, 0, A + 0.5, 2 * A + 2, wallH, 1, C.metal);
-  B.box(-A - 0.5, 0, 0, 1, wallH, 2 * A, C.metal);
-  B.box(A + 0.5, 0, 0, 1, wallH, 2 * A, C.metal);
-  for (let i = -A; i <= A; i += 10) {
-    for (const [x, z] of [
-      [i, A + 0.5],
-      [-A - 0.5, i],
-      [A + 0.5, i],
-    ])
-      B.box(x, 0, z, 1.4, wallH + 0.5, 1.4, C.metalD, { collide: false });
+  B.border({ half: A, hex: 0x5a5266, band: 0x3c3648, sky: atmos.sky, fog: atmos.fog, walls: false, open: [{ x: 0, z: -A, r: 6 }], height: [6.4, 10.5] });
+  B.collider(0, 0, A + 0.5, 2 * A + 2, wallH, 1);
+  B.collider(-A - 0.5, 0, 0, 1, wallH, 2 * A);
+  B.collider(A + 0.5, 0, 0, 1, wallH, 2 * A);
+  B.collider(-28, 0, -A - 0.5, 46, wallH, 1);
+  B.collider(28, 0, -A - 0.5, 46, wallH, 1);
+  for (const s of [-1, 1]) {
+    // jambas con talud, embutidas en la roca
+    B.slab(s * 8, 0, -A - 0.55, 6.2, wallH + 1.4, 1.3, C.metalD, { collide: false, bevel: 0.3, rough: 0.12, rust: 0.6, cell: 1.5 });
+    B.slab(s * 6.6, 0, -A + 0.2, 1, wallH + 0.4, 0.9, C.metal, { collide: false, bevel: 0.22, flare: 0.3, rust: 0.5, cell: 1.2 });
+    B.turned(s * 5.5, 0, -A + 0.3, [[0.42, 0], [0.36, 0.3], [0.3, 0.5], [0.3, wallH + 0.6], [0.4, wallH + 0.7], [0, wallH + 1]], C.hazard, { seg: 9, rust: 0.5 }); // prettier-ignore
+    for (let i = 0; i < 3; i++) B.rock(s * (9.6 + i * 1.5), -0.3, -A + 0.1 - i * 0.2, 1.8, 1.9 - i * 0.3, 1.2, C.salt, { collide: false });
   }
-  B.box(-5.5, 0, -A + 0.3, 0.6, wallH + 1, 0.6, C.hazard, { collide: false });
-  B.box(5.5, 0, -A + 0.3, 0.6, wallH + 1, 0.6, C.hazard, { collide: false });
+  B.slab(0, 4, -A - 0.5, 10, 2, 1, C.metalD, { bevel: 0.25, rough: 0.08, rust: 0.6, cell: 1.5 }); // dintel
+  B.collider(0, 0, -A - 1.6, 10, wallH, 1);
+  B.sheet(-5, -A - 1.2, 5, -A - 1.2, 0, wallH, C.metal, { posts: false, both: false, depth: 0.2, pitch: 1.25 }); // portón cerrado
 
   // ---------- Torre del faro (centro) ----------
   const P = 4,
     PH = 4.5;
-  B.box(0, 0, 0, 2 * P, PH, 2 * P, C.concrete);
-  B.box(0, PH, 0, 2 * P + 0.3, 0.15, 2 * P + 0.3, C.concreteD, { collide: false });
+  B.slab(0, 0, 0, 2 * P, PH, 2 * P, C.concrete, { bevel: 0.18, rough: 0.1, rust: 0.25, cell: 1.5, skirt: { high: 0.5, wide: 1.2 } });
+  B.slab(0, PH - 0.2, 0, 2 * P + 0.4, 0.21, 2 * P + 0.4, C.concreteD, { collide: false, bevel: 0.07, cell: 1.6 });
   for (let i = 0; i < 9; i++) {
     const h = (i + 1) * 0.5;
-    B.box(-2, 0, P + (8 - i) * 0.8 + 0.4, 3, h, 0.8, i % 2 ? C.concrete : C.concreteD, { nav: false });
-    B.box(2, 0, -P - (8 - i) * 0.8 - 0.4, 3, h, 0.8, i % 2 ? C.concrete : C.concreteD, { nav: false });
+    const o = { nav: false, bevel: 0.09, rough: 0.05, cell: 1.5 };
+    B.slab(-2, 0, P + (8 - i) * 0.8 + 0.4, 3, h, 0.8, i % 2 ? C.concrete : C.concreteD, o);
+    B.slab(2, 0, -P - (8 - i) * 0.8 - 0.4, 3, h, 0.8, i % 2 ? C.concrete : C.concreteD, o);
   }
-  const rail = (x, z, w, d) => B.box(x, PH, z, w, 1.0, d, C.hazard, { jitter: 0.02 });
-  rail(-P + 0.1, 0, 0.2, 2 * P);
-  rail(P + -0.1, 0, 0.2, 2 * P);
-  rail(1.75, P - 0.1, 4.5, 0.2);
-  rail(-1.75, -P + 0.1, 4.5, 0.2);
+  B.rail(-P + 0.1, PH, 0, 0.2, 2 * P, C.hazard);
+  B.rail(P - 0.1, PH, 0, 0.2, 2 * P, C.hazard);
+  B.rail(1.75, PH, P - 0.1, 4.5, 0.2, C.hazard);
+  B.rail(-1.75, PH, -P + 0.1, 4.5, 0.2, C.hazard);
   // base del faro
-  B.cyl(0, PH, 0, 0.7, 0.9, 1.4, C.metal, { seg: 8 });
-  // andamio decorativo alrededor de la torre
-  for (const [x, z] of [
-    [-P - 0.2, -P - 0.2],
-    [P + 0.2, -P - 0.2],
-    [-P - 0.2, P + 0.2],
-    [P + 0.2, P + 0.2],
-  ]) {
-    B.box(x, 0, z, 0.3, PH + 3, 0.3, C.metalD, { collide: false });
-  }
+  B.turned(0, PH, 0, [[1.0, 0], [0.95, 0.15], [0.78, 0.3], [0.7, 1.1], [0.8, 1.25], [0.78, 1.4], [0, 1.4]], C.metal, { seg: 12, rust: 0.4, cr: 0.765 }); // prettier-ignore
+  // contrafuertes que suben como mástiles
+  for (const sx of [-1, 1])
+    for (const sz of [-1, 1]) {
+      const x = sx * P,
+        z = sz * P;
+      B.slab(x, 0, z, 0.6, PH * 0.7, 0.6, C.concreteD, { collide: false, bevel: 0.13, flare: 0.1, cell: 1.2 });
+      B.tube([x, 0, z], [x - sx * 0.12, PH + 3, z - sz * 0.12], 0.17, C.metalD, { r2: 0.1, rust: 0.5 });
+    }
 
   // ---------- Depósitos gigantes ----------
-  const tanks = [
+  for (const [x, z] of [
     [-30, -28],
     [30, -28],
     [-30, 26],
     [32, 30],
-  ];
-  for (const [x, z] of tanks) {
-    B.cyl(x, 0, z, 5, 5.2, 9, C.salt, { seg: 14 });
-    B.cyl(x, 9, z, 2, 5, 1.6, C.saltD, { seg: 14, collide: false });
-    B.cyl(x, 3, z, 5.25, 5.25, 0.3, C.rust, { seg: 14, collide: false });
-    B.cyl(x, 6.5, z, 5.25, 5.25, 0.3, C.rust, { seg: 14, collide: false });
-    // escalera exterior (decorativa)
-    B.box(x + 5.2, 0, z, 0.15, 9, 0.8, C.metalD, { collide: false });
-    // tubería al centro
-    B.cyl(x * 0.65, 5, z, 0.35, 0.35, Math.abs(x) * 0.5, C.metalL, { axis: 'x', seg: 8, collide: false });
+  ]) {
+    B.turned(
+      x,
+      0,
+      z,
+      [
+        [5.5, 0],
+        [5.3, 0.4],
+        [5.12, 0.7],
+        [5.16, 2.9],
+        [5.36, 3.0],
+        [5.36, 3.25],
+        [5.14, 3.35],
+        [5.1, 6.4],
+        [5.3, 6.5],
+        [5.3, 6.75],
+        [5.06, 6.85],
+        [4.95, 8.7],
+        [4.5, 9.3],
+        [3.4, 9.95],
+        [1.8, 10.5],
+        [0.7, 10.65],
+        [0.7, 11],
+        [0, 11.1],
+      ],
+      C.salt,
+      { seg: 26, wobble: 0.025, rust: 0.85, dust: 0.3, cr: 4.42, ch: 9 },
+    );
+    B.drift(x, z, 8.6, 8.6, { high: 0.6, wide: 2.4 });
+    // escalera en espiral pegada a la chapa, a partir de lo alcanzable
+    const P3 = (k, y = 0) => {
+      const a = 0.4 + k * 2.6;
+      return [x + Math.cos(a) * 5.65, 2.6 + k * 6.2 + y, z + Math.sin(a) * 5.65];
+    };
+    for (let i = 0; i <= 14; i++) {
+      const [sx, sy, sz] = P3(i / 14);
+      B.tube([sx, sy, sz], [x + (sx - x) * 0.9, sy, z + (sz - z) * 0.9], 0.14, C.metalD, { seg: 4 });
+    }
+    B.bent(Array.from({ length: 8 }, (_, i) => P3(i / 7, 0.9)), 0.05, C.hazard, { seg: 18, radial: 4 }); // prettier-ignore
+    // tubería al centro, con codo que entra en el depósito
+    const px = x * 0.65,
+      L = Math.abs(x) * 0.25,
+      s = Math.sign(x);
+    const end = px - s * L;
+    B.bent([[end, 5.1, z], [px - s * L * 0.4, 4.95, z], [px + s * L * 0.4, 5.03, z], [x - s * 4.6, 5, z]], 0.35, C.metalL, { seg: 10, radial: 9, rust: 0.4 }); // prettier-ignore
+    // válvula ciega en la punta, bridas y tirante hasta el depósito
+    B.tube([end - s * 0.2, 5.1, z], [end + s * 0.12, 5.1, z], 0.5, C.rust, { seg: 10 });
+    B.tube([end - s * 0.45, 5.1, z], [end - s * 0.2, 5.1, z], 0.12, C.hazard, { r2: 0.4, seg: 8 });
+    for (const dz of [-0.4, 0.4]) B.tube([x - s * 4.9, 2.9, z + dz], [px + s * 0.5, 4.8, z + dz * 0.5], 0.09, C.metalD, { seg: 5 });
   }
 
   // ---------- Cintas transportadoras (se saltan) ----------
@@ -112,47 +151,70 @@ export function buildRefineria(scene, quality) {
     ]) {
       const cx = (x0 + x1) / 2,
         w = x1 - x0;
-      B.box(cx, 0, z, w, 1.0, 1.6, C.belt, { jitter: 0.02 });
-      B.box(cx, 1.0, z, w, 0.06, 1.2, C.metalL, { collide: false });
-      for (let x = x0 + 2; x < x1; x += 4) B.box(x, 1.06, z, 0.5, 0.35, 0.5, rng() < 0.5 ? C.salt : C.saltD, { collide: false });
-      // pórticos sobre la cinta
+      B.collider(cx, 0, z, w, 1, 1.6);
+      B.slab(cx, 0, z, w - 0.8, 0.72, 1.3, C.belt, { collide: false, bevel: 0.14, rough: 0.05, rust: 0.4, cell: 2.4, skirt: { high: 0.35, wide: 0.9 } });
+      // banda combada entre rodillos, con los extremos redondeados
+      const sag = [];
+      for (let i = 0; i <= 15; i++) sag.push([x0 + 0.35 + ((w - 0.7) * i) / 15, i % 2 ? 0.86 : 0.93]);
+      for (const dz of [-0.62, 0.62]) B.bent(sag.map(([x, y]) => [x, y - 0.06, z + dz]), 0.14, C.metalL, { seg: 30, radial: 5, rust: 0.5 }); // prettier-ignore
+      B.belt(sag, z, 1.2, C.belt);
+      for (let i = 0; i <= 10; i++)
+        B.tube([x0 + 0.35 + ((w - 0.7) * i) / 10, 0.78, z - 0.78], [x0 + 0.35 + ((w - 0.7) * i) / 10, 0.78, z + 0.78], 0.17, C.metal, { seg: 8 });
+      for (let x = x0 + 2; x < x1; x += 4) B.rock(x, 0.86, z, 0.7 + rng() * 0.3, 0.42 + rng() * 0.15, 0.7, rng() < 0.5 ? C.salt : C.saltD, { collide: false });
+      // pórticos: patas abiertas y arco
       for (let x = x0 + 5; x < x1; x += 10) {
-        B.box(x, 0, z - 1.1, 0.25, 3.6, 0.25, C.metalD);
-        B.box(x, 0, z + 1.1, 0.25, 3.6, 0.25, C.metalD);
-        B.box(x, 3.5, z, 0.3, 0.3, 2.6, C.metalD, { collide: false });
+        for (const s of [-1, 1]) B.collider(x, 0, z + s * 1.1, 0.25, 3.6, 0.25);
+        B.bent([[x, -0.1, z - 1.16], [x, 1.8, z - 1.1], [x, 3.3, z - 0.95], [x, 3.75, z], [x, 3.3, z + 0.95], [x, 1.8, z + 1.1], [x, -0.1, z + 1.16]], 0.13, C.metalD, { seg: 18, radial: 6, rust: 0.6 }); // prettier-ignore
       }
     }
   }
 
-  // ---------- Naves de procesado ----------
+  // ---------- Naves de procesado: chapa y bóveda ----------
   function hall(cx, cz, w, d, doorSide) {
     const h = 5,
       t = 0.4,
       gap = 4;
-    const wallX = (x, open) => {
-      if (!open) B.box(x, 0, cz, t, h, d, C.teal);
-      else {
-        B.box(x, 0, cz - (d + gap) / 4, t, h, (d - gap) / 2, C.teal);
-        B.box(x, 0, cz + (d + gap) / 4, t, h, (d - gap) / 2, C.teal);
-        B.box(x, 3.4, cz, t, h - 3.4, gap, C.teal);
-      }
+    const wall = (x, z, len, y0, hh, alongX, dir) => {
+      B.collider(x, y0, z, alongX ? len : t, hh, alongX ? t : len);
+      const k = (dir * len) / 2;
+      if (alongX) B.sheet(x - k, z, x + k, z, y0, hh, C.teal);
+      else B.sheet(x, z - k, x, z + k, y0, hh, C.teal);
+      if (!y0) B.drift(x, z, alongX ? len : t, alongX ? t : len, { high: 0.35, wide: 0.8 });
     };
-    wallX(cx - w / 2, doorSide === 'w');
-    wallX(cx + w / 2, doorSide === 'e');
-    B.box(cx, 0, cz - d / 2, w, h, t, C.teal);
-    B.box(cx, 0, cz + d / 2, w, h, t, C.teal);
-    B.box(cx, h, cz, w + 1, 0.35, d + 1, C.rustD);
-    // máquinas dentro
-    B.box(cx - w / 4, 0, cz - d / 4, 2.4, 1.6, 1.4, C.metal);
-    B.box(cx + w / 4, 0, cz + d / 4, 1.6, 2.2, 1.6, C.metal);
-    B.cyl(cx + w / 4, 2.2, cz + d / 4, 0.3, 0.3, 1.2, C.amber, { collide: false, seg: 6, glow: true });
+    for (const [side, s] of [
+      ['w', -1],
+      ['e', 1],
+    ]) {
+      const x = cx + (s * w) / 2;
+      if (side !== doorSide) wall(x, cz, d, 0, h, false, -s);
+      else {
+        for (const k of [-1, 1]) wall(x, cz + (k * (d + gap)) / 4, (d - gap) / 2, 0, h, false, -s);
+        wall(x, cz, gap, 3.4, h - 3.4, false, -s);
+        B.bent([[x, 2.5, cz - 2], [x, 3.2, cz - 1.6], [x, 3.45, cz], [x, 3.2, cz + 1.6], [x, 2.5, cz + 2]], 0.13, C.hazard); // prettier-ignore
+      }
+    }
+    wall(cx, cz - d / 2, w, 0, h, true, -1);
+    wall(cx, cz + d / 2, w, 0, h, true, 1);
+    B.collider(cx, h, cz, w + 1, 0.35, d + 1);
+    B.vault(cx, h - 0.06, cz, w + 1, d + 1, 1.9, C.rustD);
+    // máquinas: prensa y caldera
+    const mx = cx - w / 4,
+      mz = cz - d / 4;
+    B.slab(mx, 0, mz, 2.4, 1.6, 1.4, C.metal, { bevel: 0.28, rust: 0.5, cell: 0.8 });
+    B.tube([mx - 0.7, 1.5, mz], [mx - 0.7, 2.2, mz], 0.22, C.metalL);
+    B.bent([[mx + 0.6, 1.4, mz], [mx + 0.6, 2.4, mz], [mx + 0.6, 3, mz - 0.5], [mx + 0.6, 3.1, mz - d / 4]], 0.14, C.metalL); // prettier-ignore
+    const bx = cx + w / 4,
+      bz = cz + d / 4;
+    B.collider(bx, 0, bz, 1.6, 2.2, 1.6);
+    B.turned(bx, 0, bz, [[0.95, 0], [0.88, 0.2], [0.8, 0.35], [0.86, 1.1], [0.8, 1.8], [0.5, 2.15], [0, 2.25]], C.metal, { seg: 12, rust: 0.6 }); // prettier-ignore
+    B.turned(bx, 2.15, bz, [[0.2, 0], [0.32, 0.3], [0.3, 0.9], [0.12, 1.2], [0, 1.22]], C.amber, { seg: 8, glow: true, dust: 0 }); // prettier-ignore
   }
   hall(-36, 4, 14, 10, 'e');
   hall(36, 2, 14, 10, 'w');
 
-  // ---------- Vetas de cristal (luminosas, sin colisión salvo el núcleo) ----------
+  // ---------- Vetas de cristal (luminosas) ----------
   const nests = [];
-  const veins = [
+  [
     [-14, -32],
     [16, -36],
     [-44, -6],
@@ -161,59 +223,23 @@ export function buildRefineria(scene, quality) {
     [20, 38],
     [-6, -42],
     [42, 12],
-  ];
-  for (const [x, z] of veins) {
-    const hex = [C.cPink, C.cCyan, C.cViolet][Math.floor(rng() * 3)];
-    for (let i = 0; i < 6; i++) {
-      const a = rng() * Math.PI * 2,
-        r = rng() * 1.6;
-      B.crystal(x + Math.cos(a) * r, z + Math.sin(a) * r, 0.25 + rng() * 0.3, 1.2 + rng() * 2.4, hex, {
-        tiltX: (rng() - 0.5) * 0.7,
-        tiltZ: (rng() - 0.5) * 0.7,
-      });
-    }
-    B.box(x, 0, z, 1.6, 1.6, 1.6, hex, { collide: true, glow: true });
+  ].forEach(([x, z], i) => {
+    const hex = [C.cPink, C.cCyan, C.cViolet][i % 3];
+    B.rock(x, -0.1, z, 2.1, 0.8, 2.1, C.saltD, { collide: false });
+    B.collider(x, 0, z, 1.6, 1.6, 1.6);
+    B.cluster(x, z, 1.2, 3.4, [hex, hex, [C.cPink, C.cCyan, C.cViolet][(i + 1) % 3]], { count: 13, thick: 1.25 });
     nests.push(new THREE.Vector3(x, 1, z));
-  }
+  });
 
-  // ---------- Coberturas: contenedores, cajas y bidones ----------
-  const clear = (x, z, m) => {
-    if (Math.abs(x) < P + 7 && Math.abs(z) < P + 12) return false; // torre y escaleras
-    if (Math.hypot(x, z - 27) < 11) return false; // plaza del jefe
-    if (Math.abs(x) < 7 && z < -38) return false; // extracción
-    if (Math.abs(x) < 6 && z > 38) return false; // inicio
-    for (const [ex, ez] of KEEP_CLEAR) if (Math.hypot(x - ex, z - ez) < 5) return false; // celdas y colmenas
-    for (const b of B.boxes) if (x + m > b.min.x && x - m < b.max.x && z + m > b.min.z && z - m < b.max.z && b.max.y > 0.5) return false;
-    return Math.abs(x) < A - 3 && Math.abs(z) < A - 3;
-  };
-  let placed = 0,
-    tries = 0;
-  while (placed < 30 && tries++ < 800) {
-    const x = (rng() * 2 - 1) * (A - 4),
-      z = (rng() * 2 - 1) * (A - 4);
-    if (!clear(x, z, 2.6)) continue;
-    placed++;
-    const r = rng();
-    if (r < 0.35) {
-      // contenedor
-      const rot = rng() < 0.5;
-      B.box(x, 0, z, rot ? 2.4 : 5, 2.5, rot ? 5 : 2.4, rng() < 0.5 ? C.rust : C.teal);
-    } else if (r < 0.7) {
-      // pila de cajas metálicas
-      for (let i = 0; i < 3; i++) {
-        const s = 1.2;
-        B.box(x + (i % 2) * s, i === 2 ? 1.2 : 0, z + (i === 2 ? 0.6 : 0), s, s, s, i % 2 ? C.metal : C.metalD);
-      }
-    } else {
-      // bidones
-      for (let i = 0; i < 4; i++)
-        B.cyl(x + (i % 2) * 0.75, 0, z + Math.floor(i / 2) * 0.75, 0.32, 0.32, 0.95, rng() < 0.5 ? C.rust : C.hazard, { seg: 8, colliderScale: 1 });
-    }
-  }
+  // ---------- Coberturas (posiciones fijadas en layout.json) ----------
+  layout.covers.forEach(([kind, x, y, z, w, d], i) => {
+    if (kind === 'contenedor') B.container(x, z, w, 2.5, d, i % 2 ? C.rust : C.teal);
+    else if (kind === 'caja') B.crate(x, y, z, 1.2, i % 3 ? C.metal : C.metalL, { band: C.hazard });
+    else B.barrel(x, y, z, 0.32, 0.95, i % 2 ? C.rust : C.hazard);
+  });
 
   // ---------- Farolas de sodio ----------
-  const lamps = [];
-  for (const [x, z] of [
+  const lamps = [
     [-8, 40],
     [8, 40],
     [-14, 20],
@@ -224,39 +250,50 @@ export function buildRefineria(scene, quality) {
     [8, -40],
     [-44, 44],
     [44, -44],
-  ]) {
-    B.box(x, 0, z, 0.22, 5, 0.22, C.metalD, { jitter: 0.02 });
-    B.box(x + 0.45, 4.9, z, 1.0, 0.14, 0.18, C.metalD, { collide: false });
-    B.box(x + 0.85, 4.66, z, 0.36, 0.24, 0.3, C.amber, { collide: false, jitter: 0, glow: true });
-    lamps.push(new THREE.Vector3(x + 0.85, 4.6, z));
+  ].map(([x, z]) => B.lamp(x, z, C.metalD, { h: 5, lampHex: C.amber, glowing: true }));
+
+  // ---------- Charcos y decorado exterior ----------
+  for (const [x, z, r] of [
+    [-4, 33, 2],
+    [7, 21, 1.5],
+    [-17, 8, 2.2],
+    [17, -4, 1.8],
+    [-24, -12, 1.6],
+    [26, 11, 2],
+    [-3, -24, 2.1],
+    [10, -28, 1.5],
+    [-41, 14, 1.4],
+    [44, 24, 1.8],
+    [2, 45, 1.3],
+  ])
+    B.puddle(x, z, r);
+  for (let i = 0; i < 14; i++) {
+    const ang = (i / 14) * Math.PI * 2 + rng() * 0.3,
+      rad = A * 1.25 + 14 + rng() * 26;
+    const x = Math.cos(ang) * rad,
+      z = Math.sin(ang) * rad;
+    if (i % 2) B.hoodoo(x, z, 2.5 + rng() * 2.5, 12 + rng() * 12, 0x4a4458, 0x343044);
+    else {
+      // chimeneas lejanas de la refinería
+      const h = 20 + rng() * 12;
+      B.turned(x, 0, z, [[2.6, 0], [1.9, h * 0.25], [1.5, h * 0.6], [1.35, h * 0.95], [1.7, h * 0.96], [1.65, h], [0, h - 0.4]], 0x242230, { seg: 10, dust: 0 }); // prettier-ignore
+    }
   }
 
-  // ---------- Decorado exterior ----------
-  for (let i = 0; i < 40; i++) {
-    const ang = rng() * Math.PI * 2,
-      rad = A + 12 + rng() * 50;
-    B.cone(Math.cos(ang) * rad, Math.sin(ang) * rad, 4 + rng() * 8, 4 + rng() * 10, rng() < 0.5 ? 0x4a4458 : 0x3a3648);
-  }
-  for (let i = 0; i < 10; i++) {
-    const ang = (i / 10) * Math.PI * 2 + rng() * 0.3,
-      rad = A + 25 + rng() * 25;
-    B.cyl(Math.cos(ang) * rad, 0, Math.sin(ang) * rad, 1.2, 2, 18 + rng() * 14, 0x242230, { seg: 6, collide: false });
-  }
-
-  const meshes = B.finish(scene, { glowEmissive: 0x2a1a40 });
-
-  // ---------- Suelo: sal húmeda y oscura ----------
-  const tex = makeWetSaltTexture();
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(80, 80);
-  tex.anisotropy = 4;
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2),
-    new THREE.MeshStandardMaterial({ map: tex, color: 0x8e8a9c, roughness: 0.55, metalness: 0.15 }),
-  );
-  floor.receiveShadow = true;
-  floor.matrixAutoUpdate = false;
-  scene.add(floor);
+  const built = B.finish(scene, {
+    glowEmissive: 0x2a1a40,
+    chunks: 2,
+    wetColor: 0x5a5f86,
+    filler: {
+      stones: 440,
+      shards: 130,
+      grass: 120,
+      stoneHex: [C.salt, C.saltD, 0x7c7688],
+      shardHex: [C.cPink, C.cCyan, C.cViolet],
+      shardEmissive: 0x2a1a40,
+      grassHex: [0x6d6457, 0x857a66],
+    },
+  });
 
   const spawns = [
     [-44, -44],
@@ -286,10 +323,8 @@ export function buildRefineria(scene, quality) {
     ['ammo', 24, 0, -2],
     ['ammo', -24, 0, -2],
   ];
-  const atmos = ATMOSPHERES.refineria;
   return {
-    mesh: meshes[0],
-    floor,
+    ...built,
     boxes: B.boxes,
     spawns,
     ramps,
@@ -301,7 +336,6 @@ export function buildRefineria(scene, quality) {
     sight: 34,
     lampColor: 0xffa040,
     nestColor: 0xc8a0ff,
-    objects: [...meshes, floor],
     playerStart: new THREE.Vector3(0, 0, 44),
     // anclas para la misión
     beacon: new THREE.Vector3(0, PH, 0),
@@ -310,33 +344,4 @@ export function buildRefineria(scene, quality) {
     cells: [new THREE.Vector3(-36, 0, 0), new THREE.Vector3(36, 0, 5), new THREE.Vector3(-22, 0, -42), new THREE.Vector3(43, 0, 42)],
     hives: [new THREE.Vector3(-40, 0, -36), new THREE.Vector3(40, 0, -32), new THREE.Vector3(-38, 0, 38)],
   };
-}
-
-function makeWetSaltTexture() {
-  const s = 256;
-  const c = document.createElement('canvas');
-  c.width = c.height = s;
-  const g = c.getContext('2d');
-  const rng = mulberry32(77);
-  g.fillStyle = '#9a96a6';
-  g.fillRect(0, 0, s, s);
-  for (let i = 0; i < 1600; i++) {
-    const v = 120 + Math.floor(rng() * 70);
-    g.fillStyle = `rgba(${v},${v},${v + 14},0.45)`;
-    g.fillRect(rng() * s, rng() * s, 1 + rng() * 3, 1 + rng() * 3);
-  }
-  // charcos de salmuera
-  for (let i = 0; i < 7; i++) {
-    const x = rng() * s,
-      y = rng() * s,
-      r = 10 + rng() * 26;
-    const grd = g.createRadialGradient(x, y, 0, x, y, r);
-    grd.addColorStop(0, 'rgba(60,64,90,0.55)');
-    grd.addColorStop(1, 'rgba(60,64,90,0)');
-    g.fillStyle = grd;
-    g.fillRect(x - r, y - r, r * 2, r * 2);
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
 }

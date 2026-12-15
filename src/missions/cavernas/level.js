@@ -2,7 +2,9 @@
 // distintas alturas, agua salada que frena, cristales luminiscentes y puntos
 // de anclaje para el gancho de cristal.
 import * as THREE from 'three';
-import { createBuilder, mulberry32 } from '../../engine/builder.js';
+import { createBuilder } from '../../engine/builder.js';
+import { block } from '../../engine/organic.js';
+import { puddle } from '../../engine/terrain.js';
 import { ATMOSPHERES } from '../../content/index.js';
 
 const A = 44; // medio lado jugable
@@ -21,43 +23,45 @@ const C = {
   amber: 0xffa040,
 };
 
-export function buildCavernas(scene) {
-  const B = createBuilder(9001);
+export function buildCavernas(scene, quality) {
+  const B = createBuilder(9001, {
+    quality,
+    salt: 0x8d9aa6, // costra mineral que aclara lo alto de las rocas
+    saltAmount: 0.55,
+    ground: { crust: { plate: 0x5f6873, rim: 0x7c8894, crack: 0x343a46, stains: 0x3f6a70, cells: 7 }, tints: [0x8a949e, 0x5c7078], roughness: 0.85 },
+  });
   const { rng } = B;
 
-  // ---------- Paredes de roca irregulares ----------
-  const wall = (x, z, w, d) => B.box(x, 0, z, w, CEIL, d, C.rockD, { jitter: 0.12 });
-  wall(0, -A - 1, 2 * A + 4, 2);
-  wall(0, A + 1, 2 * A + 4, 2);
-  wall(-A - 1, 0, 2, 2 * A);
-  wall(A + 1, 0, 2, 2 * A);
-  // salientes de roca en las paredes (relieve, sin colisión)
-  for (let i = 0; i < 70; i++) {
-    const side = Math.floor(rng() * 4),
-      t = (rng() * 2 - 1) * A,
-      y = rng() * CEIL;
-    const s = 1 + rng() * 3;
-    const [x, z] = [
-      [t, -A + 0.2],
-      [t, A - 0.2],
-      [-A + 0.2, t],
-      [A - 0.2, t],
-    ][side];
-    B.box(x, y, z, s, s * 0.8, s, rng() < 0.5 ? C.rock : C.rockD, { collide: false, jitter: 0.15 });
-  }
+  // ---------- Galería: paredes con panzas, bóveda y esquinas redondeadas ----------
+  B.cave({ half: A, r: 6, ceil: CEIL, hex: C.rockD, band: C.rock, ceilHex: 0x3a4250 });
+  B.collider(0, 0, -A - 1, 2 * A + 4, CEIL, 2);
+  B.collider(0, 0, A + 1, 2 * A + 4, CEIL, 2);
+  B.collider(-A - 1, 0, 0, 2, CEIL, 2 * A);
+  B.collider(A + 1, 0, 0, 2, CEIL, 2 * A);
+  B.collider(0, CEIL, 0, 2 * A + 6, 2, 2 * A + 6);
 
-  // ---------- Terrazas ----------
+  // ---------- Terrazas: masas estratificadas que se funden con la pared ----------
   const terrace = (x0, x1, z0, z1, h, hex = C.rock) => {
-    B.box((x0 + x1) / 2, 0, (z0 + z1) / 2, x1 - x0, h, z1 - z0, hex, { jitter: 0.1 });
-    B.box((x0 + x1) / 2, h, (z0 + z1) / 2, x1 - x0 + 0.2, 0.12, z1 - z0 + 0.2, C.rockL, { collide: false, jitter: 0.08 });
+    B.collider((x0 + x1) / 2, 0, (z0 + z1) / 2, x1 - x0, h, z1 - z0);
+    // la roca (y la colisión) llega hasta la pared: sin el foso de 1 m que quedaba detrás
+    const X0 = x0 === -43 ? -A : x0,
+      X1 = x1 === 43 ? A : x1,
+      Z0 = z0 === -43 ? -A : z0,
+      Z1 = z1 === 43 ? A : z1;
+    if (X0 !== x0) B.collider((X0 + x0) / 2, 0, (Z0 + Z1) / 2, 1, h, Z1 - Z0);
+    if (X1 !== x1) B.collider((X1 + x1) / 2, 0, (Z0 + Z1) / 2, 1, h, Z1 - Z0);
+    if (Z0 !== z0) B.collider((x0 + x1) / 2, 0, (Z0 + z0) / 2, x1 - x0, h, 1);
+    if (Z1 !== z1) B.collider((x0 + x1) / 2, 0, (Z1 + z1) / 2, x1 - x0, h, 1);
+    const g = [X0 - (X0 !== x0 ? 2 : 0), X1 + (X1 !== x1 ? 2 : 0), Z0 - (Z0 !== z0 ? 2 : 0), Z1 + (Z1 !== z1 ? 2 : 0)];
+    B.mass((g[0] + g[1]) / 2, 0, (g[2] + g[3]) / 2, g[1] - g[0], h, g[3] - g[2], hex, { collide: false, rough: 0.35, strata: 0.7, cell: 1.8, jitter: 0.07 });
   };
+  const step = (x, z, w, h, d, i, nav) => B.slab(x, 0, z, w, h, d, i % 2 ? C.rock : C.rockL, { nav, bevel: 0.12, rough: 0.12, jitter: 0.1, cell: 1.3 });
   const stairs = (x, z0, dir, n, w = 3, axis = 'z') => {
-    // escalones de 0.5 desde el agua
     for (let i = 0; i < n; i++) {
       const h = (i + 1) * 0.5;
       const off = (n - 1 - i) * 0.8 + 0.4;
-      if (axis === 'z') B.box(x, 0, z0 + dir * off, w, h, 0.8, i % 2 ? C.rock : C.rockL, { nav: false });
-      else B.box(z0 + dir * off, 0, x, 0.8, h, w, i % 2 ? C.rock : C.rockL, { nav: false });
+      if (axis === 'z') step(x, z0 + dir * off, w, h, 0.8, i, false);
+      else step(z0 + dir * off, x, 0.8, h, w, i, false);
     }
   };
   terrace(-6, 6, 33, 43, 2); // inicio (sur)
@@ -66,50 +70,52 @@ export function buildCavernas(scene) {
   stairs(4, -24, 1, 6, 3, 'x'); // T1 → agua (hacia el este)
   terrace(-43, -16, -43, -20, 6); // T2 noroeste
   // escalinata de T1 (altura 3) a T2 (altura 6) por el norte
-  for (let i = 0; i < 6; i++) B.box(-34, 0, -9 - i * 2, 4, 3.5 + i * 0.5, 2, i % 2 ? C.rock : C.rockL);
+  for (let i = 0; i < 6; i++) step(-34, -9 - i * 2, 4, 3.5 + i * 0.5, 2, i, true);
   terrace(16, 43, -43, -24, 10); // T3 noreste (solo con gancho)
   terrace(25, 43, -8, 20, 5); // T4 este
   stairs(4, 25, -1, 10, 3, 'x'); // T4 → agua (hacia el oeste)
+  // rincón tras la escalinata: antes era un pozo sin salida, ahora prolonga T1
+  B.mass(-41, 0, -14, 10, 3, 12.6, C.rockD, { collide: false });
+  B.collider(-40, 0, -14, 8, 3, 12);
   // pilar central del norte (solo con gancho)
-  B.box(0, 0, -30, 5, 8, 5, C.rock, { jitter: 0.1 });
+  B.mass(0, 0, -30, 5, 8, 5, C.rock, { rough: 0.35, strata: 0.9, cell: 1.2, flare: 0.45 });
   // repisa de salida, colgada en lo alto del muro norte
-  B.box(0, 15, -41, 10, 1, 6, C.rockL);
-  B.box(0, 16, -43.5, 10, 6, 1, C.metal, { collide: false });
+  B.mass(0, 15, -41, 10, 1, 6, C.rockL, { strata: 0, flare: -0.5, cell: 1.2 });
+  for (const s of [-1, 1]) B.mass(s * 3, 12.2, -43, 2.6, 3, 2.6, C.rockD, { collide: false, flare: -0.9, cell: 1 });
+  B.bent([[-4.6, 15.6, -43.4], [-4.4, 19.5, -43.4], [-2.4, 21.6, -43.4], [0, 22, -43.4], [2.4, 21.6, -43.4], [4.4, 19.5, -43.4], [4.6, 15.6, -43.4]], 0.45, C.metal, { seg: 18, radial: 7, rust: 0.4 }); // prettier-ignore
+  B.sheet(-4.3, -43.5, 4.3, -43.5, 16, 5.2, C.metal, { posts: false, both: false, depth: 0.14 });
 
   // ---------- Pozas de la Geoda (quedan con salmuera al vaciar) ----------
   const pools = [new THREE.Vector3(-11, 0, -4), new THREE.Vector3(11, 0, -4), new THREE.Vector3(0, 0, 13)];
-  for (const p of pools) {
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2;
-      B.box(p.x + Math.cos(a) * 4.2, 0, p.z + Math.sin(a) * 4.2, 1.6, 0.4, 1.6, C.rockL, { collide: false, jitter: 0.1 });
+  for (const p of pools)
+    for (let i = 0; i < 11; i++) {
+      const a = (i / 11) * Math.PI * 2 + rng() * 0.2;
+      const s = 1.5 + rng() * 0.8;
+      B.rock(p.x + Math.cos(a) * 4.3, -0.15, p.z + Math.sin(a) * 4.3, s, 0.5 + rng() * 0.18, s, C.rockL, { collide: false });
     }
-  }
 
   // ---------- Estalactitas, estalagmitas y cristales ----------
   const nests = [];
-  const clearOf = (x, z) => {
-    for (const p of pools) if (Math.hypot(x - p.x, z - p.z) < 6) return false;
-    if (Math.abs(x) < 8 && z > 28) return false;
-    return true;
-  };
-  for (let i = 0; i < 46; i++) {
+  const clearOf = (x, z) => !pools.some(p => Math.hypot(x - p.x, z - p.z) < 6) && !(Math.abs(x) < 8 && z > 28);
+  for (let i = 0; i < 50; i++) {
     const x = (rng() * 2 - 1) * (A - 2),
       z = (rng() * 2 - 1) * (A - 2);
-    const h = 2 + rng() * 6;
-    const g = new THREE.ConeGeometry(0.4 + rng() * 0.9, h, 6);
-    g.rotateX(Math.PI);
-    g.translate(x, CEIL - h / 2, z);
-    B.geos.push(paintSimple(g, rng() < 0.5 ? C.rock : C.rockD, rng));
+    const h = 2 + rng() * 6,
+      r = 0.45 + rng() * 0.8;
+    B.drip(x, CEIL + 3, z, r * 1.5, h + 3, rng() < 0.5 ? C.rock : C.rockD);
+    if (i % 2) B.drip(x + r * 1.4, CEIL + 3, z + r, r * 0.8, h * 0.5 + 3, C.rockD);
   }
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 34; i++) {
     const x = (rng() * 2 - 1) * (A - 4),
       z = (rng() * 2 - 1) * (A - 4);
     if (!clearOf(x, z)) continue;
-    const h = 1 + rng() * 2.5;
-    B.cone(x, z, 0.4 + rng() * 0.5, h, rng() < 0.5 ? C.rock : C.wet);
+    const r = 0.35 + rng() * 0.4;
+    B.drip(x, -0.1, z, r, 1 + rng() * 2.4, rng() < 0.5 ? C.rock : C.wet, { up: true });
+    B.drip(x + r * 1.5, -0.1, z - r, r * 0.6, 0.5 + rng(), C.wet, { up: true });
   }
   // vetas de cristal luminoso (algunas sobre las terrazas)
-  const veins = [
+  const hues = [C.cCyan, C.cTeal, C.cViolet, C.cPink];
+  [
     [-36, 0, 3],
     [-20, -36, 6],
     [30, -30, 10],
@@ -120,60 +126,50 @@ export function buildCavernas(scene) {
     [40, -14, 0],
     [-4, -36, 0],
     [22, 2, 0],
-  ];
-  for (const [x, z, y0] of veins) {
-    const hex = [C.cCyan, C.cTeal, C.cViolet, C.cPink][Math.floor(rng() * 4)];
-    for (let i = 0; i < 6; i++) {
-      const a = rng() * Math.PI * 2,
-        r = rng() * 1.5;
-      B.crystal(x + Math.cos(a) * r, z + Math.sin(a) * r, 0.2 + rng() * 0.3, 1 + rng() * 2.6, hex, {
-        y0,
-        tiltX: (rng() - 0.5) * 0.8,
-        tiltZ: (rng() - 0.5) * 0.8,
-      });
-    }
+  ].forEach(([x, z, y0], i) => {
+    B.cluster(x, z, 1.4, 3.2, [hues[i % 4], hues[i % 4], hues[(i + 2) % 4]], { y0, count: 9 });
     nests.push(new THREE.Vector3(x, y0 + 1.2, z));
-  }
-  // cristales colgando del techo
+  });
+  // cristales colgando del techo, en ramilletes
   for (let i = 0; i < 14; i++) {
     const x = (rng() * 2 - 1) * (A - 6),
       z = (rng() * 2 - 1) * (A - 6);
-    const h = 1.5 + rng() * 3;
-    B.crystal(x, z, 0.3 + rng() * 0.3, h, rng() < 0.5 ? C.cCyan : C.cViolet, { y0: CEIL - h + 0.2, tiltX: Math.PI });
+    for (let k = 0; k < 3; k++) {
+      const h = (1.8 + rng() * 3) * (k ? 0.6 : 1);
+      B.crystal(x + k * 0.5, z + (k % 2) * 0.5, (0.35 + rng() * 0.3) * (k ? 0.7 : 1), h + 2.6, i % 2 ? C.cCyan : C.cViolet, {
+        y0: CEIL - h + 0.4,
+        tiltX: Math.PI + (k ? rng() - 0.5 : 0),
+        tiltZ: k ? 0.3 : 0,
+      });
+    }
   }
 
-  // ---------- Pasarela metálica sobre el agua (de T1 a T4 por el sur) ----------
-  for (let x = -22; x <= 22; x += 4) B.box(x, 0, 24, 0.3, 1.8, 0.3, C.metal, { collide: false });
-  B.box(0, 1.8, 24, 46, 0.25, 2.4, C.metal);
+  // ---------- Pasarela de tablones combados sobre el agua (de T1 a T4 por el sur) ----------
+  B.collider(0, 1.8, 24, 46, 0.25, 2.4);
+  for (let i = 0; i < 46; i++) {
+    const x = -22.5 + i;
+    B.add(block(0.9, 0.12, 2.3 + rng() * 0.25, { bevel: 0.05, rough: 0.02, cell: 9 }).rotateY((rng() - 0.5) * 0.05).translate(x, 1.93, 24), i % 3 ? C.metal : 0x5d5a58, { base: -9, rust: 0.5, dust: 0.2 }); // prettier-ignore
+  }
+  for (const s of [-1, 1]) B.bent([-23, -11, 0, 11, 23].map((x, i) => [x, 1.86 - (i % 2) * 0.05, 24 + s * 0.95]), 0.11, C.metal, { seg: 16 }); // prettier-ignore
+  for (let x = -22; x <= 22; x += 4) for (const s of [-1, 1]) B.tube([x, -0.1, 24 + s * 1.3], [x, 1.85, 24 + s * 0.8], 0.12, C.metal, { r2: 0.08, rust: 0.6 });
 
-  const meshes = B.finish(scene, { glowEmissive: 0x1a3040, roughness: 0.8 });
+  const built = B.finish(scene, {
+    glowEmissive: 0x1a3040,
+    roughness: 0.8,
+    chunks: 2,
+    floor: { half: A + 4 },
+    filler: { tops: true, half: A - 1, range: 30, stones: 340, shards: 170, stoneHex: [C.rock, C.rockD, C.rockL], shardHex: hues, shardEmissive: 0x1a3040 },
+  });
 
-  // ---------- Techo (sin sombra para que se filtre la luz) ----------
-  const ceilMat = new THREE.MeshStandardMaterial({ color: 0x3a4250, roughness: 1, flatShading: true });
-  const ceil = new THREE.Mesh(new THREE.BoxGeometry(2 * A + 6, 2, 2 * A + 6), ceilMat);
-  ceil.position.y = CEIL + 1;
-  ceil.matrixAutoUpdate = false;
-  ceil.updateMatrix();
-  scene.add(ceil);
-  B.boxes.push(new THREE.Box3(new THREE.Vector3(-A - 3, CEIL, -A - 3), new THREE.Vector3(A + 3, CEIL + 2, A + 3)));
-
-  // ---------- Lecho de roca y agua salada ----------
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2),
-    new THREE.MeshStandardMaterial({ map: makeRockTexture(), color: 0x6a7480, roughness: 0.85 }),
-  );
-  floor.material.map.repeat.set(30, 30);
-  floor.receiveShadow = true;
-  floor.matrixAutoUpdate = false;
-  scene.add(floor);
+  // ---------- Agua salada ----------
   const waterMat = new THREE.MeshStandardMaterial({ color: 0x2f8a96, emissive: 0x0b3a44, roughness: 0.08, metalness: 0.3, transparent: true, opacity: 0.78 });
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(2 * A + 4, 2 * A + 4, 1, 1).rotateX(-Math.PI / 2), waterMat);
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(2 * A + 6, 2 * A + 6, 1, 1).rotateX(-Math.PI / 2), waterMat);
   water.position.y = 0.4;
   scene.add(water);
-  // salmuera que queda en las pozas al vaciar
-  const poolMeshes = pools.map(p => {
+  // salmuera que queda en las pozas al vaciar, de orilla irregular
+  const poolMeshes = pools.map((p, i) => {
     const m = new THREE.Mesh(
-      new THREE.CircleGeometry(4, 20).rotateX(-Math.PI / 2),
+      puddle(0, 0, 3.9, 0, i * 3),
       new THREE.MeshStandardMaterial({ color: 0x3fa8b0, emissive: 0x104850, roughness: 0.1, metalness: 0.3 }),
     );
     m.position.set(p.x, 0.05, p.z);
@@ -219,8 +215,7 @@ export function buildCavernas(scene) {
     ['ammo', 10, 0, 22],
   ];
   return {
-    mesh: meshes[0],
-    floor,
+    ...built,
     boxes: B.boxes,
     spawns,
     ramps,
@@ -234,50 +229,11 @@ export function buildCavernas(scene) {
     water: { mesh: water, y: 0.4, mat: waterMat },
     pools,
     poolMeshes,
-    objects: [...meshes, floor, ceil, water, ...poolMeshes],
+    objects: [...built.objects, water, ...poolMeshes],
     playerStart: new THREE.Vector3(0, 2, 39),
     echoes: [new THREE.Vector3(-30, 6, -32), new THREE.Vector3(0, 8, -30), new THREE.Vector3(36, 5, 12)],
     sluice: new THREE.Vector3(32, 10, -38),
     exit: new THREE.Vector3(0, 16, -41),
     atmos: ATMOSPHERES.cavernas,
   };
-}
-
-function paintSimple(g, hex, rng) {
-  g = g.toNonIndexed();
-  g.deleteAttribute('uv');
-  const c = new THREE.Color(hex),
-    arr = new Float32Array(g.attributes.position.count * 3);
-  for (let i = 0; i < arr.length; i += 9) {
-    const k = 0.85 + rng() * 0.3;
-    for (let j = 0; j < 9; j += 3) {
-      arr[i + j] = c.r * k;
-      arr[i + j + 1] = c.g * k;
-      arr[i + j + 2] = c.b * k;
-    }
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
-  return g;
-}
-
-function makeRockTexture() {
-  const s = 256,
-    c = document.createElement('canvas');
-  c.width = c.height = s;
-  const g = c.getContext('2d'),
-    rng = mulberry32(31);
-  g.fillStyle = '#5a606a';
-  g.fillRect(0, 0, s, s);
-  for (let i = 0; i < 900; i++) {
-    const v = 70 + Math.floor(rng() * 60);
-    g.fillStyle = `rgba(${v},${v + 6},${v + 14},0.5)`;
-    const r = 2 + rng() * 10;
-    g.beginPath();
-    g.arc(rng() * s, rng() * s, r, 0, Math.PI * 2);
-    g.fill();
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
 }

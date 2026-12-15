@@ -2,6 +2,33 @@
 
 Todas las versiones de Salinar. Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versionado semántico.
 
+## [1.7.0] — 2026-12-15 · Salina orgánica
+
+### Cambiado
+
+- El escenario de los cinco niveles deja de ser cuadrado. La paleta, el cielo y la luz no cambian; cambia la geometría (auditoría y comparativa en `docs/escenario/`):
+  - **Terreno**: suelo ondulado con costra de sal poligonal, rebordes y grietas, y sal acumulada al pie de muros y rocas.
+  - **Rocas y coberturas**: sal erosionada con estratos, en cuatro variantes con giro y tono al azar.
+  - **Cristales**: racimos de prismas irregulares e inclinados, a juego con los Cristálidos.
+  - **Estructuras**: naves de chapa abovedada, contenedores y depósitos con óxido, contrafuertes, barandillas y tuberías con desgaste.
+  - **Bordes**: acantilados con repisas y esquinas redondeadas, dunas y tres capas de mesetas en el horizonte. Las Cavernas y el Núcleo tienen paredes continuas de roca y de columnas de cristal.
+  - **Relleno**: piedras, cristales pequeños, hierba seca y charcos de salmuera con reflejo.
+- Los niveles del editor se visten con las mismas formas según el tamaño de cada caja. El formato no cambia.
+
+### Corregido
+
+- Cavernas: se podía caer en un foso detrás de las terrazas y en un pozo tras la escalinata noroeste del que solo se salía con el gancho. Ahora es roca maciza.
+
+### Rendimiento
+
+- La malla y la colisión van por separado: la colisión sigue siendo de cajas simples y conserva todas las de la v1.6.
+- Estáticos fusionados por cuadrantes, rocas y relleno instanciados, y relleno con nivel de detalle por distancia. 60 FPS en calidad alta y baja en el equipo de prueba (cifras por nivel en `docs/escenario/README.md`).
+
+### Añadido
+
+- `tests/unit/scenery.test.js`: colisiones, rincones sin salida, navegación de la IA y presupuesto de cada nivel.
+- `tools/escenario/`: capturas desde puntos fijos, medición y hoja comparativa.
+
 ## [1.6.0] — 2026-12-14 · Enemigos con carácter
 
 ### Cambiado

@@ -4,6 +4,7 @@
 //  3. Derrota a la Geoda Madre
 //  4. Sube con el gancho a la repisa de salida
 import * as THREE from 'three';
+import { boulder, lathe } from '../../engine/organic.js';
 import { Geode } from './boss.js';
 import { lineOfSight } from '../../engine/physics.js';
 import { jitterSpawn } from '../../engine/levelcheck.js';
@@ -24,8 +25,7 @@ export class CavernMission {
       const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.6, 0), mat);
       c.scale.y = 2.2;
       c.position.y = 1.4;
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, 0.4, 6), new THREE.MeshStandardMaterial({ color: 0x40464f, flatShading: true }));
-      base.position.y = 0.2;
+      const base = new THREE.Mesh(boulder(5, 1).scale(1.9, 0.42, 1.9), new THREE.MeshStandardMaterial({ color: 0x40464f, flatShading: true }));
       g.add(c, base);
       g.position.copy(p);
       game.scene.add(g);
@@ -34,10 +34,23 @@ export class CavernMission {
     });
     // compuerta: rueda en la terraza alta
     const sg = new THREE.Group();
-    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.09, 5, 14), new THREE.MeshStandardMaterial({ color: 0xe39a45, flatShading: true }));
+    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.09, 7, 22), new THREE.MeshStandardMaterial({ color: 0xe39a45, flatShading: true }));
     wheel.position.y = 1.4;
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.4, 0.5), new THREE.MeshStandardMaterial({ color: 0x50565f, flatShading: true }));
-    post.position.y = 0.7;
+    const post = new THREE.Mesh(
+      lathe(
+        [
+          [0.55, 0],
+          [0.48, 0.14],
+          [0.26, 0.24],
+          [0.2, 1.0],
+          [0.3, 1.1],
+          [0.28, 1.4],
+          [0, 1.46],
+        ],
+        12,
+      ),
+      new THREE.MeshStandardMaterial({ color: 0x50565f, flatShading: true }),
+    );
     sg.add(wheel, post);
     sg.position.copy(L.sluice);
     game.scene.add(sg);

@@ -4,6 +4,7 @@
 //  3. Destruir el Corazón de Salmuera (jefe)
 //  4. Llegar a la extracción
 import * as THREE from 'three';
+import { block, lathe } from '../../engine/organic.js';
 import { Boss } from './boss.js';
 import { lineOfSight } from '../../engine/physics.js';
 import { jitterSpawn } from '../../engine/levelcheck.js';
@@ -62,16 +63,15 @@ export class Mission {
     const g = new THREE.Group();
     const metal = new THREE.MeshStandardMaterial({ color: 0x5d6470, roughness: 0.6, metalness: 0.4, flatShading: true });
     const lamp = new THREE.MeshStandardMaterial({ color: 0xff6a3a, emissive: 0xff4a1a, emissiveIntensity: 2 });
-    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 2.2, 8), metal);
-    pipe.position.y = 1.1;
-    const box = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 0.4), metal);
-    box.position.y = 1.2;
+    const pipe = new THREE.Mesh(lathe([[0.34, 0], [0.3, 0.1], [0.17, 0.16], [0.16, 0.7], [0.24, 0.74], [0.24, 0.82], [0.16, 0.86], [0.15, 1.9], [0.23, 1.94], [0.23, 2.04], [0.14, 2.2], [0, 2.24]], 12), metal); // prettier-ignore
+    const box = new THREE.Mesh(block(0.72, 0.74, 0.44, { bevel: 0.16, rough: 0.03, cell: 0.4 }), metal);
+    box.position.y = 0.84;
     const wheel = new THREE.Mesh(
-      new THREE.TorusGeometry(0.38, 0.05, 5, 12),
+      new THREE.TorusGeometry(0.38, 0.05, 7, 20),
       new THREE.MeshStandardMaterial({ color: 0xe39a45, roughness: 0.5, flatShading: true }),
     );
     wheel.position.set(0, 1.25, -0.3);
-    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.05, 0.05), wheel.material);
+    const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.74, 6).rotateZ(Math.PI / 2), wheel.material);
     const spoke2 = spoke.clone();
     spoke2.rotation.z = Math.PI / 2;
     wheel.add(spoke, spoke2);

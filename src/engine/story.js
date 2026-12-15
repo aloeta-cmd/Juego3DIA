@@ -1,5 +1,5 @@
 // Historia breve de la campaña: textos e ilustraciones dibujadas por código.
-import { mulberry32 } from './builder.js';
+import { mulberry32 } from './rng.js';
 import { STORY_DATA } from '../content/index.js';
 
 export const STORY = STORY_DATA.scenes; // textos en src/content/story.json

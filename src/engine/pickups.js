@@ -22,7 +22,7 @@ export class Pickups {
     this.scene = scene;
     this.items = [];
     const geo = {
-      ammo: new THREE.BoxGeometry(0.3, 0.42, 0.3),
+      ammo: new THREE.CylinderGeometry(0.15, 0.19, 0.42, 6),
       health: new THREE.OctahedronGeometry(0.28, 0),
       launcher: new THREE.OctahedronGeometry(0.4, 0).scale(1, 1.8, 1),
     };

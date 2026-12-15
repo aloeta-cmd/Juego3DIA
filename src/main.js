@@ -394,6 +394,8 @@ async function loadMission(id, { screen = false } = {}) {
       scene.remove(o);
       o.traverse?.(c => {
         c.geometry?.dispose?.();
+        c.material?.map?.dispose?.();
+        c.material?.normalMap?.dispose?.();
       });
     }
   }
@@ -463,7 +465,7 @@ function applyQuality() {
     sun.shadow.map = null;
   }
   sun.shadow.mapSize.set(quality.shadowMap, quality.shadowMap);
-  if (game.level) game.level.mesh.castShadow = quality.shadows;
+  if (game.level) for (const m of game.level.casters ?? [game.level.mesh]) m.castShadow = quality.shadows;
   for (const e of game.enemies) e.body.castShadow = quality.enemyShadows;
   effects.scale = quality.particles;
   post.setMode(quality.name);
@@ -1289,6 +1291,7 @@ function frame(time) {
   effects.update(dt);
   dynamicResolution(dt);
   ambience(dt, time);
+  game.level.scatter?.update(camera.position); // detalle del suelo según la distancia
   // la sombra sigue al jugador
   sun.position.copy(player.pos).addScaledVector(sunDir, 80);
   sun.target.position.copy(player.pos);

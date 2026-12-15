@@ -23,7 +23,7 @@ export function registerTestLevel(data) {
 
 async function dataMission(json) {
   const [{ buildFromData }, waves] = await Promise.all([import('../engine/levelFromData.js'), import('./oleadas/mission.js')]);
-  return { build: scene => buildFromData(json, scene), Mission: waves.WavesMission };
+  return { build: (scene, quality) => buildFromData(json, scene, quality), Mission: waves.WavesMission };
 }
 
 /** Carga (una sola vez) el módulo de una misión: { build, Mission }. */

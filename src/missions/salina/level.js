@@ -1,156 +1,101 @@
-// Nivel "La Salina": geometría low-poly generada por código.
-// Toda la geometría estática se fusiona en una sola malla con colores por vértice
-// (una única draw call) y se registra una lista de cajas de colisión.
+// Nivel "La Salina". La malla es orgánica (sal erosionada, chapa vencida, dunas) y la
+// colisión son las mismas cajas simples de siempre (tests/unit/scenery.test.js lo comprueba).
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ATMOSPHERES } from '../../content/index.js';
+import { createBuilder } from '../../engine/builder.js';
+import layout from './layout.json';
 
-export const ARENA = 50; // medio lado de la arena jugable
+const A = 50; // medio lado de la arena jugable
 
 const C = {
-  salt: 0xefe7e1,
-  saltB: 0xe0d4cc,
-  concrete: 0x9b918d,
-  concreteD: 0x6f6669,
+  salt: 0xf1e8e2,
+  saltB: 0xe3d3cc,
+  concrete: 0xa3968f,
+  concreteD: 0x7d7173,
   rust: 0x8d4b31,
   rustD: 0x5f3426,
   metal: 0x5b6470,
   metalL: 0x8b97a2,
-  wood: 0x80603f,
+  wood: 0x8a6745,
   brine: 0xd88ea0,
   amber: 0xe39a45,
-  dark: 0x3b3342,
   teal: 0x4f7f86,
-  mound: 0xd9c6c0,
+  cliff: 0xd6b9b0,
+  band: 0xb98488,
+  crystal: [0xd5eef4, 0xf4c6dc, 0xbfe4f2],
 };
 
-export function mulberry32(a) {
-  return function () {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 export function buildLevel(scene, quality) {
-  const rng = mulberry32(7351);
-  const boxes = [];
-  const geos = [];
-  const color = new THREE.Color();
+  const atmos = ATMOSPHERES.salina;
+  const B = createBuilder(7351, {
+    quality,
+    salt: 0xf6ece6,
+    ground: {
+      crust: { plate: 0xefe5de, rim: 0xfffbf6, crack: 0xc7a5a0, stains: 0xecd0ca },
+      tints: [0xfff6f0, 0xf2d6d0],
+    },
+  });
+  const { rng } = B;
 
-  function paint(g, hex, jitter = 0.06) {
-    const pos = g.attributes.position;
-    const nrm = g.attributes.normal;
-    const col = new Float32Array(pos.count * 3);
-    const base = new THREE.Color(hex);
-    // variación por cara (grupos de vértices consecutivos con la misma normal)
-    let k = 1;
-    for (let i = 0; i < pos.count; i++) {
-      if (i === 0 || nrm.getX(i) !== nrm.getX(i - 1) || nrm.getY(i) !== nrm.getY(i - 1) || nrm.getZ(i) !== nrm.getZ(i - 1)) {
-        k = 1 + (rng() - 0.5) * 2 * jitter;
-      }
-      // las caras inferiores más oscuras: oclusión barata
-      const shade = nrm.getY(i) < -0.5 ? 0.6 : 1;
-      color.copy(base).multiplyScalar(k * shade);
-      col[i * 3] = color.r;
-      col[i * 3 + 1] = color.g;
-      col[i * 3 + 2] = color.b;
-    }
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    if (g.index) {
-      const ng = g.toNonIndexed();
-      g.dispose();
-      return ng;
-    }
-    return g;
-  }
-
-  function box(cx, y0, cz, w, h, d, hex, { collide = true, jitter, rotY = 0, nav = true } = {}) {
-    let g = new THREE.BoxGeometry(w, h, d);
-    if (rotY) g.rotateY(rotY);
-    g.translate(cx, y0 + h / 2, cz);
-    geos.push(paint(g, hex, jitter));
-    if (collide) {
-      const bb = new THREE.Box3();
-      if (rotY) {
-        g.computeBoundingBox();
-        bb.copy(g.boundingBox);
-      } else bb.set(new THREE.Vector3(cx - w / 2, y0, cz - d / 2), new THREE.Vector3(cx + w / 2, y0 + h, cz + d / 2));
-      if (!nav) bb.nav = false;
-      boxes.push(bb);
-    }
-  }
-
-  function cyl(cx, y0, cz, rTop, rBot, h, hex, { seg = 8, collide = true, axis = 'y', jitter } = {}) {
-    let g = new THREE.CylinderGeometry(rTop, rBot, h, seg, 1);
-    if (axis === 'x') g.rotateZ(Math.PI / 2);
-    if (axis === 'z') g.rotateX(Math.PI / 2);
-    const cy = axis === 'y' ? y0 + h / 2 : y0;
-    g.translate(cx, cy, cz);
-    geos.push(paint(g, hex, jitter));
-    if (collide) {
-      g.computeBoundingBox();
-      boxes.push(g.boundingBox.clone());
-    }
-  }
-
-  function cone(cx, cz, r, h, hex, seg = 7) {
-    const g = new THREE.ConeGeometry(r, h, seg, 1);
-    g.rotateY(rng() * Math.PI);
-    g.translate(cx, h / 2 - 0.05, cz);
-    geos.push(paint(g, hex, 0.04));
-  }
-
-  // ---------- Perímetro ----------
-  const A = ARENA;
-  const wallH = 5;
-  box(0, 0, -A - 0.5, 2 * A + 2, wallH, 1, C.concrete);
-  box(0, 0, A + 0.5, 2 * A + 2, wallH, 1, C.concrete);
-  box(-A - 0.5, 0, 0, 1, wallH, 2 * A, C.concrete);
-  box(A + 0.5, 0, 0, 1, wallH, 2 * A, C.concrete);
-  // franjas oxidadas y pilastras
-  for (let i = -A; i <= A; i += 10) {
-    for (const [x, z] of [
-      [i, -A - 0.5],
-      [i, A + 0.5],
-      [-A - 0.5, i],
-      [A + 0.5, i],
-    ]) {
-      box(x, 0, z, 1.6, wallH + 0.6, 1.6, C.concreteD, { collide: false });
-    }
-  }
-  box(0, wallH - 0.6, -A + 0.02, 2 * A, 0.3, 0.06, C.rust, { collide: false });
-  box(0, wallH - 0.6, A - 0.02, 2 * A, 0.3, 0.06, C.rust, { collide: false });
+  // ---------- Borde: acantilados de sal, dunas y mesetas lejanas ----------
+  B.border({ half: A, hex: C.cliff, band: C.band, sky: atmos.sky, fog: atmos.fog, dark: 0.7 });
 
   // ---------- Estación de bombeo central ----------
   const P = 5,
     PH = 3;
-  box(0, 0, 0, 2 * P, PH, 2 * P, C.concrete);
-  box(0, PH, 0, 2 * P + 0.3, 0.15, 2 * P + 0.3, C.concreteD, { collide: false });
-  // escaleras al sur
+  B.slab(0, 0, 0, 2 * P, PH, 2 * P, C.concrete, { bevel: 0.16, rough: 0.1, rust: 0.2, cell: 1.6, skirt: { high: 0.45, wide: 1.3 } });
+  B.slab(0, PH - 0.2, 0, 2 * P + 0.4, 0.21, 2 * P + 0.4, C.concreteD, { collide: false, bevel: 0.07, rough: 0.06, cell: 1.6 });
+  // contrafuertes en talud
+  for (const s of [-1, 1]) {
+    for (const z of [-3.4, 0, 3.4])
+      B.slab(s * (P + 0.02), 0, z, 0.5, PH - 0.35, 0.9, C.concreteD, { collide: false, bevel: 0.1, flare: 0.1, rough: 0.06, cell: 0.9 });
+    B.slab(s * 3.9, 0, s * (P + 0.02), 0.9, PH - 0.35, 0.5, C.concreteD, { collide: false, bevel: 0.1, flare: 0.1, rough: 0.06, cell: 0.9 });
+  }
+  // escaleras al sur y al norte, con peldaños gastados
   for (let i = 0; i < 6; i++) {
     const h = (i + 1) * 0.5;
-    box(-2.5, 0, P + (5 - i) * 0.8 + 0.4, 3, h, 0.8, i % 2 ? C.concrete : C.concreteD, { nav: false });
+    const o = { nav: false, bevel: 0.09, rough: 0.05, cell: 1.5 };
+    B.slab(-2.5, 0, P + (5 - i) * 0.8 + 0.4, 3, h, 0.8, i % 2 ? C.concrete : C.concreteD, o);
+    B.slab(2.5, 0, -P - (5 - i) * 0.8 - 0.4, 3, h, 0.8, i % 2 ? C.concrete : C.concreteD, o);
   }
-  // escaleras al norte
-  for (let i = 0; i < 6; i++) {
-    const h = (i + 1) * 0.5;
-    box(2.5, 0, -P - (5 - i) * 0.8 - 0.4, 3, h, 0.8, i % 2 ? C.concrete : C.concreteD, { nav: false });
-  }
-  // barandillas (dejando huecos de escalera)
-  const rail = (x, z, w, d) => box(x, PH, z, w, 1.0, d, C.rust, { jitter: 0.02 });
-  rail(-P + 0.1, 0, 0.2, 2 * P);
-  rail(P - 0.1, 0, 0.2, 2 * P);
-  rail(1.5, P - 0.1, 7, 0.2);
-  rail(-1.5, -P + 0.1, 7, 0.2);
-  // torre de bombeo
-  cyl(2, PH, -1.5, 1.0, 1.3, 7, C.rust, { seg: 10 });
-  cyl(2, PH + 7, -1.5, 1.4, 1.1, 0.6, C.rustD, { seg: 10, collide: false });
-  cyl(2, PH + 2.5, -1.5, 1.35, 1.35, 0.25, C.amber, { seg: 10, collide: false });
-  box(-2.5, PH, -2.5, 2, 1.2, 2, C.metal); // caja de válvulas
-  cyl(-2.5, PH + 1.2, -2.5, 0.5, 0.5, 0.4, C.amber, { seg: 8, collide: false });
+  B.rail(-P + 0.1, PH, 0, 0.2, 2 * P, C.rust);
+  B.rail(P - 0.1, PH, 0, 0.2, 2 * P, C.rust);
+  B.rail(1.5, PH, P - 0.1, 7, 0.2, C.rust);
+  B.rail(-1.5, PH, -P + 0.1, 7, 0.2, C.rust);
+  // torre de bombeo: depósito remachado con vientre, aros y boca
+  B.turned(
+    2,
+    PH,
+    -1.5,
+    [
+      [1.34, 0],
+      [1.36, 0.25],
+      [1.24, 0.4],
+      [1.28, 1.6],
+      [1.24, 3.2],
+      [1.12, 4.6],
+      [1.02, 6],
+      [1.0, 6.9],
+      [1.3, 7.05],
+      [1.44, 7.35],
+      [1.4, 7.6],
+      [1.2, 7.62],
+      [1.05, 7.3],
+      [0, 7.3],
+    ],
+    C.rust,
+    { seg: 20, wobble: 0.05, rust: 0.6, dust: 0.35 },
+  );
+  B.collider(2, PH, -1.5, 2.473, 7, 2.6);
+  const ring = (y, r, hex) =>
+    B.turned(2, PH + y, -1.5, [[r - 0.1, -0.1], [r, -0.07], [r + 0.05, 0.04], [r, 0.15], [r - 0.1, 0.18]], hex, { seg: 20, dust: 0.15 }); // prettier-ignore
+  ring(2.55, 1.33, C.amber);
+  ring(5, 1.16, C.rustD);
+  B.bent([[3.1, PH + 5.4, -1.5], [3.9, PH + 5.3, -1.5], [4.2, PH + 4.2, -1.6], [4.2, PH + 0.1, -1.6]], 0.16, C.metalL, { seg: 12, radial: 8 }); // prettier-ignore
+  // caja de válvulas
+  B.slab(-2.5, PH, -2.5, 2, 1.2, 2, C.metal, { bevel: 0.2, rust: 0.5, cell: 1 });
+  B.turned(-2.5, PH + 1.2, -2.5, [[0.55, -0.05], [0.52, 0.2], [0.4, 0.36], [0, 0.42]], C.amber, { seg: 12 }); // prettier-ignore
+  B.bent([[-2.9, PH + 0.6, -1.5], [-2.9, PH + 0.6, -1.1], [-2.9, PH, -1]], 0.12, C.metalL); // prettier-ignore
 
   // ---------- Piscinas de evaporación ----------
   const pools = [
@@ -163,105 +108,103 @@ export function buildLevel(scene, quality) {
     const w = 16,
       d = 11,
       rh = 0.4;
-    box(px, 0, pz - d / 2, w, rh, 0.5, C.saltB);
-    box(px, 0, pz + d / 2, w, rh, 0.5, C.saltB);
-    box(px - w / 2, 0, pz, 0.5, rh, d + 0.5, C.saltB);
-    box(px + w / 2, 0, pz, 0.5, rh, d + 0.5, C.saltB);
-    box(px, 0, pz, w - 0.5, 0.06, d - 0.5, C.brine, { collide: false, jitter: 0.02 });
-    // cristales de sal en la orilla
-    for (let i = 0; i < 6; i++) {
-      cone(px + (rng() - 0.5) * (w - 2), pz + (rng() - 0.5) * (d - 2), 0.25 + rng() * 0.3, 0.3 + rng() * 0.5, C.salt, 5);
-    }
+    // brocal de costra: lomos redondeados con esquinas de roca
+    const o = { bevel: 0.2, rough: 0.16, cell: 0.9, jitter: 0.05 };
+    B.slab(px, 0, pz - d / 2, w, rh, 0.5, C.saltB, o);
+    B.slab(px, 0, pz + d / 2, w, rh, 0.5, C.saltB, o);
+    B.slab(px - w / 2, 0, pz, 0.5, rh, d + 0.5, C.saltB, o);
+    B.slab(px + w / 2, 0, pz, 0.5, rh, d + 0.5, C.saltB, o);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) B.rock(px + (sx * w) / 2, -0.15, pz + (sz * d) / 2, 1.3, 0.75, 1.2, C.salt, { collide: false });
+    B.drift(px, pz, w + 0.4, d + 0.4, { high: 0.3, wide: 1.2 });
+    B.brine(px, pz, w - 0.4, d - 0.4, 0.07);
+    // islas de cristal de sal
+    for (let i = 0; i < 4; i++)
+      B.cluster(px + (rng() - 0.5) * (w - 4), pz + (rng() - 0.5) * (d - 4), 0.5, 0.45 + rng() * 0.6, [C.salt, C.crystal[1]], { count: 5, glow: false });
   }
 
-  // ---------- Naves (cobertizos) ----------
+  // ---------- Naves de chapa abovedada ----------
   function shed(cx, cz, w, d, door) {
     const h = 4.2,
-      t = 0.35;
-    // muros con puerta en el lado indicado
-    const gap = 3;
-    const sideN = () => box(cx, 0, cz - d / 2, w, h, t, C.teal);
-    const sideS = () => box(cx, 0, cz + d / 2, w, h, t, C.teal);
-    if (door === 'n') {
-      box(cx - (w + gap) / 4, 0, cz - d / 2, (w - gap) / 2, h, t, C.teal);
-      box(cx + (w + gap) / 4, 0, cz - d / 2, (w - gap) / 2, h, t, C.teal);
-      box(cx, 3, cz - d / 2, gap, h - 3, t, C.teal);
-    } else sideN();
-    if (door === 's') {
-      box(cx - (w + gap) / 4, 0, cz + d / 2, (w - gap) / 2, h, t, C.teal);
-      box(cx + (w + gap) / 4, 0, cz + d / 2, (w - gap) / 2, h, t, C.teal);
-      box(cx, 3, cz + d / 2, gap, h - 3, t, C.teal);
-    } else sideS();
-    box(cx - w / 2, 0, cz, t, h, d, C.teal);
-    box(cx + w / 2, 0, cz, t, h, d, C.teal);
-    // ventana lateral (hueco) en el muro este: lo simulamos con un muro partido
-    box(cx, h, cz, w + 0.8, 0.3, d + 0.8, C.rustD);
-    box(cx, h + 0.3, cz, w * 0.5, 0.5, d + 0.8, C.rust, { collide: false });
-    // interior: cajas
-    for (let i = 0; i < 5; i++) {
-      const s = 0.9 + rng() * 0.4;
-      box(cx + (rng() - 0.5) * (w - 3), 0, cz + (rng() - 0.5) * (d - 3), s, s, s, C.wood, { rotY: 0 });
+      t = 0.35,
+      gap = 3;
+    const wall = (x, z, len, y0, hh, alongX, dir) => {
+      B.collider(x, y0, z, alongX ? len : t, hh, alongX ? t : len);
+      if (alongX) B.sheet(x - (dir * len) / 2, z, x + (dir * len) / 2, z, y0, hh, C.teal);
+      else B.sheet(x, z - (dir * len) / 2, x, z + (dir * len) / 2, y0, hh, C.teal);
+      if (!y0) B.drift(x, z, alongX ? len : t, alongX ? t : len, { high: 0.4, wide: 0.8 });
+    };
+    for (const [side, s] of [
+      ['n', -1],
+      ['s', 1],
+    ]) {
+      const z = cz + (s * d) / 2;
+      if (door === side) {
+        for (const k of [-1, 1]) wall(cx + (k * (w + gap)) / 4, z, (w - gap) / 2, 0, h, true, s);
+        wall(cx, z, gap, 3, h - 3, true, s);
+        // dintel curvo
+        B.bent([[cx - 1.5, 2.2, z], [cx - 1.2, 2.85, z], [cx, 3.05, z], [cx + 1.2, 2.85, z], [cx + 1.5, 2.2, z]], 0.12, C.rustD); // prettier-ignore
+      } else wall(cx, z, w, 0, h, true, s);
     }
+    wall(cx - w / 2, cz, d, 0, h, false, 1);
+    wall(cx + w / 2, cz, d, 0, h, false, -1);
+    B.collider(cx, h, cz, w + 0.8, 0.3, d + 0.8);
+    B.vault(cx, h - 0.06, cz, w + 0.8, d + 0.8, 1.5, C.rust);
+    // respiradero
+    B.turned(cx + w * 0.22, h + 1.3, cz, [[0.35, -0.3], [0.32, 0.5], [0.55, 0.55], [0.5, 0.75], [0, 0.95]], C.metal, { seg: 10, rust: 0.5 }); // prettier-ignore
   }
   shed(-32, 0, 12, 8, 'n');
   shed(32, -2, 12, 8, 's');
   shed(0, -38, 10, 7, 's');
+  for (const [x, z, s] of layout.crates) B.crate(x, 0, z, s, C.wood);
 
   // ---------- Tuberías elevadas ----------
-  for (const pz of [-31]) {
-    cyl(0, 2.6, pz, 0.45, 0.45, 2 * A - 4, C.metalL, { axis: 'x', seg: 8 });
-    for (let x = -A + 4; x <= A - 4; x += 8) {
-      box(x, 0, pz, 0.35, 2.2, 0.35, C.rustD);
-      box(x, 2.1, pz, 0.35, 0.1, 1.3, C.rustD, { collide: false });
+  const pipe = (alongX, at, r, L, hex, legs, legW, legH) => {
+    const p = (t, y) => (alongX ? [t, y, at] : [at, y, t]);
+    const y = 2.6;
+    B.collider(alongX ? 0 : at, y - r, alongX ? at : 0, alongX ? L : 2 * r, 2 * r, alongX ? 2 * r : L);
+    for (let i = 0; i < legs.length - 1; i++) B.tube(p(legs[i], y), p(legs[i + 1], y), r, hex, { seg: 12, rust: 0.35 });
+    // extremos: codo que baja y se entierra en la sal
+    for (const [t, s] of [
+      [legs[0], -1],
+      [legs[legs.length - 1], 1],
+    ]) {
+      const e = (s * L) / 2;
+      B.bent([p(t, y), p(e - s * 1.6, y), p(e - s * 0.5, y - 0.4), p(e - s * 0.05, y - 1.6), p(e, -0.3)], r, hex, { seg: 14, radial: 12, rust: 0.35 });
     }
-  }
-  for (const px of [-12, 14]) {
-    cyl(px, 2.6, 0, 0.35, 0.35, 2 * A - 20, C.metal, { axis: 'z', seg: 8 });
-    for (let z = -A + 12; z <= A - 12; z += 9) box(px, 0, z, 0.3, 2.25, 0.3, C.rustD);
-  }
+    for (const t of legs) {
+      // brida y caballete en A
+      B.tube(p(t - 0.12, y), p(t + 0.12, y), r * 1.25, C.rustD, { seg: 12 });
+      B.collider(alongX ? t : at, 0, alongX ? at : t, legW, legH, legW);
+      for (const s of [-1, 1])
+        B.tube(alongX ? [t, 0, at + s * 0.3] : [at + s * 0.3, 0, t], alongX ? [t, y - r * 0.6, at + s * 0.1] : [at + s * 0.1, y - r * 0.6, t], 0.1, C.rustD, {
+          r2: 0.07,
+          rust: 0.3,
+        });
+    }
+  };
+  const steps = (a, b, s) => Array.from({ length: Math.floor((b - a) / s) + 1 }, (_, i) => a + i * s);
+  pipe(true, -31, 0.45, 2 * A - 4, C.metalL, steps(-A + 4, A - 4, 8), 0.35, 2.2);
+  for (const px of [-12, 14]) pipe(false, px, 0.35, 2 * A - 20, C.metal, steps(-A + 12, A - 12, 9), 0.3, 2.25);
 
-  // ---------- Contenedores ----------
-  const containers = [
+  // ---------- Contenedores medio enterrados ----------
+  [
     [-14, 16, 0],
     [12, 18, 1],
     [-6, -22, 1],
     [38, 16, 0],
     [-40, -18, 1],
     [18, -16, 0],
-  ];
-  for (const [x, z, rot] of containers) {
-    const [w, d] = rot ? [2.4, 6] : [6, 2.4];
-    box(x, 0, z, w, 2.5, d, rng() < 0.5 ? C.rust : C.teal);
-  }
+  ].forEach(([x, z, rot], i) => B.container(x, z, rot ? 2.4 : 6, 2.5, rot ? 6 : 2.4, i % 2 ? C.teal : C.rust));
 
-  // ---------- Bloques de sal (coberturas) ----------
-  function clear(x, z, m) {
-    if (Math.abs(x) < P + 6 && Math.abs(z) < P + 8) return false;
-    for (const [px, pz] of pools) if (Math.abs(x - px) < 9 + m && Math.abs(z - pz) < 7 + m) return false;
-    if (Math.abs(z - 40) < 5 && Math.abs(x) < 6) return false; // zona de aparición
-    for (const b of boxes) if (x + m > b.min.x && x - m < b.max.x && z + m > b.min.z && z - m < b.max.z && b.max.y > 0.5) return false;
-    return Math.abs(x) < A - 3 && Math.abs(z) < A - 3;
-  }
-  let placed = 0,
-    tries = 0;
-  while (placed < 26 && tries++ < 600) {
-    const x = (rng() * 2 - 1) * (A - 4),
-      z = (rng() * 2 - 1) * (A - 4);
-    if (!clear(x, z, 2.5)) continue;
-    placed++;
-    const n = 2 + Math.floor(rng() * 3);
-    for (let i = 0; i < n; i++) {
-      const s = 1.1;
-      const ox = x + (i % 2) * s * (rng() < 0.5 ? 1 : -1) * 0.95;
-      const oz = z + Math.floor(i / 2) * s;
-      const hgt = rng() < 0.35 ? 2.2 : 1.1;
-      box(ox, 0, oz, s, hgt, s, rng() < 0.5 ? C.salt : C.saltB, { jitter: 0.04 });
-    }
-  }
+  // ---------- Coberturas: sal erosionada con cristales ----------
+  layout.salt.forEach(([x, z, h], i) => {
+    B.rock(x, 0, z, 1.1, h, 1.1, i % 3 ? C.salt : C.saltB);
+    if (h > 2 && i % 2) B.cluster(x, z, 0.4, 0.9, C.crystal, { y0: h, count: 4, glow: false });
+    if (i % 3 === 0) B.drift(x, z, 1.1, 1.1, { high: 0.3, wide: 1.1, step: 0.7 });
+  });
 
-  // ---------- Utilería: farolas, bidones, vallas y nidos de cristal ----------
-  const lamps = [];
-  const lampSpots = [
+  // ---------- Utilería ----------
+  const lamps = [
     [-8, 30],
     [8, 30],
     [-18, 0],
@@ -275,15 +218,8 @@ export function buildLevel(scene, quality) {
     [10, 44],
     [40, 40],
     [-40, -40],
-  ];
-  for (const [x, z] of lampSpots) {
-    box(x, 0, z, 0.22, 4.2, 0.22, C.metal, { jitter: 0.02 });
-    box(x + 0.45, 4.1, z, 1.0, 0.14, 0.18, C.metal, { collide: false });
-    box(x + 0.85, 3.86, z, 0.36, 0.24, 0.3, C.amber, { collide: false, jitter: 0 });
-    lamps.push(new THREE.Vector3(x + 0.85, 3.8, z));
-  }
-  // bidones oxidados en grupos
-  const barrelSpots = [
+  ].map(([x, z]) => B.lamp(x, z, C.metal));
+  for (const [x, z] of [
     [-36, 8],
     [36, -8],
     [6, -32],
@@ -293,22 +229,20 @@ export function buildLevel(scene, quality) {
     [44, 10],
     [-16, -29],
     [16, 20],
-  ];
-  for (const [x, z] of barrelSpots) {
-    for (let i = 0; i < 3; i++) {
-      const bx = x + (i % 2) * 0.75 - 0.35,
-        bz = z + Math.floor(i / 2) * 0.75 - 0.2;
-      cyl(bx, 0, bz, 0.32, 0.32, 0.95, rng() < 0.5 ? C.rust : C.teal, { seg: 8 });
-      cyl(bx, 0.9, bz, 0.33, 0.33, 0.06, C.rustD, { seg: 8, collide: false });
-    }
-  }
-  // vallas bajas junto a las piscinas (se pueden saltar)
+  ])
+    for (let i = 0; i < 3; i++) B.barrel(x + (i % 2) * 0.75 - 0.35, 0, z + Math.floor(i / 2) * 0.75 - 0.2, 0.32, 0.95, rng() < 0.5 ? C.rust : C.teal);
+  // vallas bajas junto a las piscinas (se pueden saltar): postes torcidos y cable
   for (const [px, pz] of pools) {
-    const side = pz < 0 ? 1 : -1;
-    for (let i = -3; i <= 3; i++) box(px + i * 2.2, 0, pz + side * 7.6, 0.12, 0.9, 0.12, C.rustD, { collide: false });
-    box(px, 0.75, pz + side * 7.6, 13.4, 0.08, 0.08, C.rust, { collide: false });
-    box(px, 0, pz + side * 7.6, 13.4, 0.9, 0.12, C.rust, { collide: true, jitter: 0 });
-    geos.pop(); // solo colisión: la valla visible son los postes y el pasamanos
+    const z = pz + (pz < 0 ? 1 : -1) * 7.6;
+    const tops = [];
+    for (let i = -3; i <= 3; i++) {
+      const top = [px + i * 2.2 + (rng() - 0.5) * 0.14, 0.86 + rng() * 0.12, z + (rng() - 0.5) * 0.14];
+      B.tube([px + i * 2.2, -0.1, z], top, 0.07, C.rustD, { r2: 0.05, rust: 0.4 });
+      if (tops.length) tops.push([(top[0] + tops.at(-1)[0]) / 2, 0.68, z]);
+      tops.push([top[0], top[1] - 0.06, top[2]]);
+    }
+    B.bent(tops, 0.025, C.rust, { seg: 24, radial: 4 });
+    B.collider(px, 0, z, 13.4, 0.9, 0.12);
   }
   // nidos de cristal (de donde brotan los Cristálidos)
   const nests = [];
@@ -321,53 +255,40 @@ export function buildLevel(scene, quality) {
     [-46, 0],
     [46, 0],
   ]) {
-    for (let i = 0; i < 7; i++) {
-      const a = rng() * Math.PI * 2,
-        r = rng() * 1.6;
-      const h = 0.8 + rng() * 1.8;
-      const g = new THREE.ConeGeometry(0.18 + rng() * 0.2, h, 5, 1);
-      g.rotateZ((rng() - 0.5) * 0.7);
-      g.rotateX((rng() - 0.5) * 0.7);
-      g.translate(x + Math.cos(a) * r, h / 2 - 0.1, z + Math.sin(a) * r);
-      geos.push(paint(g, rng() < 0.5 ? 0xd5eef4 : 0xf4c6dc, 0.05));
-    }
+    B.cluster(x, z, 1.5, 2.9, C.crystal, { count: 11, glow: false });
     nests.push(new THREE.Vector3(x, 0.6, z));
   }
 
-  // ---------- Decorado exterior (sin colisión) ----------
-  for (let i = 0; i < 60; i++) {
-    const ang = rng() * Math.PI * 2,
-      rad = A + 10 + rng() * 60;
-    cone(Math.cos(ang) * rad, Math.sin(ang) * rad, 4 + rng() * 10, 3 + rng() * 9, rng() < 0.5 ? C.mound : C.saltB, 6);
-  }
-  for (let i = 0; i < 8; i++) {
-    const ang = (i / 8) * Math.PI * 2 + rng() * 0.3,
-      rad = A + 30 + rng() * 30;
-    cyl(Math.cos(ang) * rad, 0, Math.sin(ang) * rad, 0.8, 1.6, 14 + rng() * 10, C.dark, { seg: 6, collide: false });
+  // ---------- Charcos de salmuera ----------
+  for (const [x, z, r] of [
+    [-6, 34, 1.7],
+    [5, 23, 1.3],
+    [-20, 10, 1.9],
+    [23, 4, 1.6],
+    [-10, -13, 1.4],
+    [10, -20, 1.8],
+    [-42, -30, 2],
+    [42, 28, 2.1],
+    [34, 38, 1.5],
+    [-34, 40, 1.7],
+    [-20, -42, 1.4],
+    [38, -38, 1.8],
+  ])
+    B.puddle(x, z, r);
+
+  // ---------- Agujas de sal en el exterior ----------
+  for (let i = 0; i < 16; i++) {
+    const ang = (i / 16) * Math.PI * 2 + rng() * 0.3,
+      rad = A * 1.25 + 16 + rng() * 40;
+    B.hoodoo(Math.cos(ang) * rad, Math.sin(ang) * rad, 2 + rng() * 2.6, 11 + rng() * 11, C.cliff, C.band);
   }
 
-  // ---------- Malla fusionada ----------
-  const merged = mergeGeometries(geos, false);
-  geos.forEach(g => g.dispose());
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0.05, flatShading: true });
-  const mesh = new THREE.Mesh(merged, mat);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  mesh.matrixAutoUpdate = false;
-  scene.add(mesh);
-
-  // ---------- Suelo ----------
-  const floorTex = makeSaltTexture();
-  floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping;
-  floorTex.repeat.set(90, 90);
-  floorTex.anisotropy = quality?.anisotropy ?? 4;
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2),
-    new THREE.MeshStandardMaterial({ map: floorTex, color: 0xfff4ee, roughness: 1, metalness: 0 }),
-  );
-  floor.receiveShadow = true;
-  floor.matrixAutoUpdate = false;
-  scene.add(floor);
+  const built = B.finish(scene, {
+    roughness: 0.92,
+    chunks: 2,
+    wetColor: C.brine,
+    filler: { stones: 480, shards: 150, grass: 260, stoneHex: [C.salt, C.saltB, 0xd9bdb5], shardHex: C.crystal, grassHex: [0xc2a06c, 0xa98556, 0xd2b98a] },
+  });
 
   // Puntos de aparición para enemigos (bordes y esquinas)
   const spawns = [
@@ -404,48 +325,6 @@ export function buildLevel(scene, quality) {
     ['ammo', 20, 0, 30],
     ['health', -20, 0, -40],
   ];
-  const atmos = ATMOSPHERES.salina;
 
-  return { mesh, floor, boxes, spawns, ramps, platform, lamps, nests, pickups, atmos, objects: [mesh, floor], playerStart: new THREE.Vector3(0, 0, 42) };
-}
-
-function makeSaltTexture() {
-  const s = 256;
-  const c = document.createElement('canvas');
-  c.width = c.height = s;
-  const g = c.getContext('2d');
-  const rng = mulberry32(99);
-  g.fillStyle = '#ece3dd';
-  g.fillRect(0, 0, s, s);
-  for (let i = 0; i < 1400; i++) {
-    const v = 210 + Math.floor(rng() * 45);
-    g.fillStyle = `rgba(${v},${v - 8},${v - 12},0.5)`;
-    g.fillRect(rng() * s, rng() * s, 1 + rng() * 3, 1 + rng() * 3);
-  }
-  // grietas poligonales de costra salina (envolventes)
-  g.strokeStyle = 'rgba(170,140,140,0.13)';
-  g.lineWidth = 1;
-  for (let i = 0; i < 26; i++) {
-    let x = rng() * s,
-      y = rng() * s;
-    g.beginPath();
-    g.moveTo(x, y);
-    for (let j = 0; j < 6; j++) {
-      x += (rng() - 0.5) * 60;
-      y += (rng() - 0.5) * 60;
-      g.lineTo(x, y);
-    }
-    for (const ox of [-s, 0, s])
-      for (const oy of [-s, 0, s]) {
-        if (!ox && !oy) continue;
-        g.save();
-        g.translate(ox, oy);
-        g.stroke();
-        g.restore();
-      }
-    g.stroke();
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
+  return { ...built, boxes: B.boxes, spawns, ramps, platform, lamps, nests, pickups, atmos, playerStart: new THREE.Vector3(0, 0, 42) };
 }

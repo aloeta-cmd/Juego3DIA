@@ -3,6 +3,7 @@
 //  2. Derrota a la Soberana de Sal (3 fases)
 //  3. Escapa antes del derrumbe: gancho a la repisa norte
 import * as THREE from 'three';
+import { lathe } from '../../engine/organic.js';
 import { Sovereign } from './boss.js';
 import { lineOfSight } from '../../engine/physics.js';
 import { jitterSpawn } from '../../engine/levelcheck.js';
@@ -28,7 +29,23 @@ class Seal {
     this.mesh.scale.y = 2;
     this.mesh.position.y = 2.6;
     this.mesh.castShadow = true;
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.8, 0.8, 8), new THREE.MeshStandardMaterial({ color: 0x48305a, flatShading: true }));
+    const base = new THREE.Mesh(
+      lathe(
+        [
+          [1.95, -0.4],
+          [1.75, -0.22],
+          [1.5, -0.16],
+          [1.4, 0.14],
+          [1.05, 0.24],
+          [0.9, 0.4],
+          [0, 0.4],
+        ],
+        9,
+        0.12,
+        3,
+      ),
+      new THREE.MeshStandardMaterial({ color: 0x48305a, flatShading: true }),
+    );
     base.position.y = 0.4;
     // haz hacia la Soberana
     this.link = new THREE.Mesh(

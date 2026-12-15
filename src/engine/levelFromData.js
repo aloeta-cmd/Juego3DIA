@@ -1,52 +1,94 @@
 // Construye un nivel jugable a partir de datos JSON (formato del editor,
 // validado con SCHEMAS.level). Así se crean zonas nuevas sin escribir código.
+// El editor sigue trabajando con cajas: aquí cada caja se viste con la forma
+// orgánica que le toca por tamaño, y la colisión es la caja tal cual.
 import * as THREE from 'three';
-import { createBuilder, mulberry32 } from './builder.js';
+import { createBuilder } from './builder.js';
+import { lathe } from './organic.js';
 import { ATMOSPHERES } from '../content/index.js';
 
 const A = 50;
 const hex = s => parseInt(String(s).slice(1), 16);
 const v3 = a => new THREE.Vector3(a[0], a[1] ?? 0, a[2]);
 
-export function buildFromData(data, scene) {
-  const B = createBuilder(1234);
-  const atmos = ATMOSPHERES[data.atmosphere] || ATMOSPHERES.salina;
-  const wallColor = data.atmosphere === 'cavernas' ? 0x464c5a : data.atmosphere === 'nucleo' ? 0x2a1a34 : 0x6e6a70;
+/** Forma visual de una caja del editor. */
+export function boxStyle({ y = 0, w, h, d, nav, glow }) {
+  if (glow) return 'losa';
+  if (nav === false || y > 0.01 || Math.min(w, d) < 0.7 || h < 0.35) return 'losa'; // escalones, techos, paneles
+  if (Math.max(w, h, d) <= 2.6 && Math.max(w, d) / Math.min(w, d) < 1.6) return 'roca';
+  return 'masa';
+}
 
-  if (data.walls !== false) {
-    const h = 6;
-    B.box(0, 0, -A - 0.5, 2 * A + 2, h, 1, wallColor);
-    B.box(0, 0, A + 0.5, 2 * A + 2, h, 1, wallColor);
-    B.box(-A - 0.5, 0, 0, 1, h, 2 * A, wallColor);
-    B.box(A + 0.5, 0, 0, 1, h, 2 * A, wallColor);
+export function buildFromData(data, scene, quality = null) {
+  const atmos = ATMOSPHERES[data.atmosphere] || ATMOSPHERES.salina;
+  const dark = data.atmosphere === 'cavernas' || data.atmosphere === 'nucleo';
+  const wallColor = data.atmosphere === 'cavernas' ? 0x464c5a : data.atmosphere === 'nucleo' ? 0x4a3158 : 0x8a7f86;
+  const base = new THREE.Color(atmos.fog).lerp(new THREE.Color(0xffffff), 0.35);
+  const shade = (k, to = 0xffffff) => base.clone().lerp(new THREE.Color(to), k).getHex();
+  const B = createBuilder(1234, {
+    quality,
+    salt: shade(0.3),
+    saltAmount: 0.4,
+    ground: {
+      crust: { plate: base.getHex(), rim: shade(0.35), crack: data.atmosphere === 'nucleo' ? 0xd070b0 : shade(0.55, 0x000000), stains: shade(0.25, 0x000000) },
+      tints: [0xffffff, 0xc8c0cc],
+      roughness: dark ? 0.6 : 0.95,
+    },
+  });
+
+  if (data.walls !== false)
+    B.border({
+      half: A,
+      wallH: 6,
+      hex: wallColor,
+      band: new THREE.Color(wallColor).multiplyScalar(0.7).getHex(),
+      sky: atmos.sky,
+      fog: atmos.fog,
+      height: [6.4, 10],
+    });
+  for (const b of data.boxes || []) {
+    const { x, y = 0, z, w, h, d } = b,
+      color = hex(b.color),
+      nav = b.nav !== false;
+    const style = boxStyle(b);
+    if (style === 'roca') B.rock(x, y, z, w, h, d, color, { nav });
+    else if (style === 'masa') B.mass(x, y, z, w, h, d, color, { nav, skirt: { high: 0.35, wide: 1 }, cell: h < 1.5 ? 0.8 : 1.5 });
+    else B.slab(x, y, z, w, h, d, color, { nav, glow: !!b.glow, bevel: 0.08, cell: 1.6 });
   }
-  for (const b of data.boxes || []) B.box(b.x, b.y || 0, b.z, b.w, b.h, b.d, hex(b.color), { nav: b.nav !== false, glow: !!b.glow });
-  for (const c of data.cylinders || []) B.cyl(c.x, c.y || 0, c.z, c.r, c.r, c.h, hex(c.color), { seg: 10, collide: c.solid !== false });
+  for (const c of data.cylinders || []) {
+    // haz de prismas: uno principal y tres partidos alrededor
+    const y = c.y || 0,
+      r = c.r,
+      color = hex(c.color);
+    const col = (dx, dz, rr, h) => B.add(lathe([[rr, -0.1], [rr * 0.92, h * 0.5], [rr * 0.96, h * 0.93], [0, h]], 6).rotateY(B.rng()).translate(c.x + dx, y, c.z + dz), color, { jitter: 0.1, base: y }); // prettier-ignore
+    col(0, 0, r * 0.95, c.h);
+    for (let k = 0; k < 3; k++) {
+      const a = k * 2.1 + B.rng();
+      col(Math.cos(a) * r * 0.65, Math.sin(a) * r * 0.65, r * 0.42, c.h * (0.3 + B.rng() * 0.45));
+    }
+    if (c.solid !== false) B.collider(c.x, y, c.z, r * 1.7, c.h, r * 1.7);
+  }
   const nests = [];
   for (const c of data.crystals || []) {
-    B.crystal(c.x, c.z, c.r, c.h, hex(c.color), { y0: c.y || 0 });
+    B.cluster(c.x, c.z, c.r * 1.5, c.h, [hex(c.color)], { y0: c.y || 0, count: 8, thick: 1.2 });
     nests.push(new THREE.Vector3(c.x, (c.y || 0) + c.h * 0.6, c.z));
   }
-  const lamps = [];
-  for (const [x, y = 0, z] of (data.lamps || []).map(l => [l[0], l[1], l[2]])) {
-    B.box(x, y, z, 0.22, 4.2, 0.22, 0x50565f, { jitter: 0.02 });
-    B.box(x + 0.45, y + 4.1, z, 1.0, 0.14, 0.18, 0x50565f, { collide: false });
-    B.box(x + 0.85, y + 3.86, z, 0.36, 0.24, 0.3, 0xffa040, { collide: false, glow: true });
-    lamps.push(new THREE.Vector3(x + 0.85, y + 3.8, z));
-  }
-  const meshes = B.finish(scene);
-
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2),
-    new THREE.MeshStandardMaterial({ map: floorTexture(atmos), roughness: 0.9 }),
-  );
-  floor.receiveShadow = true;
-  floor.matrixAutoUpdate = false;
-  scene.add(floor);
+  const lamps = (data.lamps || []).map(([x, y = 0, z]) => B.lamp(x, z, 0x50565f, { y, lampHex: 0xffa040, glowing: true }));
+  const built = B.finish(scene, {
+    chunks: 2,
+    filler: {
+      tops: true,
+      stones: 320,
+      shards: 130,
+      grass: dark ? 0 : 160,
+      stoneHex: [shade(0.2), shade(0.2, 0x000000)],
+      shardHex: (data.crystals || []).length ? [...new Set(data.crystals.map(c => hex(c.color)))] : undefined,
+      shardEmissive: dark ? 0x2a1a40 : 0,
+    },
+  });
 
   return {
-    mesh: meshes[0],
-    floor,
+    ...built,
     boxes: B.boxes,
     spawns: data.spawns.map(v3),
     pickups: (data.pickups || []).map(p => [p.kind, p.x, p.y || 0, p.z]),
@@ -57,27 +99,5 @@ export function buildFromData(data, scene) {
     lamps,
     nests,
     atmos,
-    objects: [...meshes, floor],
   };
-}
-
-function floorTexture(atmos) {
-  const s = 256,
-    c = document.createElement('canvas');
-  c.width = c.height = s;
-  const g = c.getContext('2d'),
-    rng = mulberry32(7);
-  const base = new THREE.Color(atmos.fog).lerp(new THREE.Color(0xffffff), 0.35);
-  g.fillStyle = `#${base.getHexString()}`;
-  g.fillRect(0, 0, s, s);
-  for (let i = 0; i < 1400; i++) {
-    const k = 0.85 + rng() * 0.3;
-    g.fillStyle = `rgba(${(base.r * 255 * k) | 0},${(base.g * 255 * k) | 0},${(base.b * 255 * k) | 0},0.6)`;
-    g.fillRect(rng() * s, rng() * s, 1 + rng() * 3, 1 + rng() * 3);
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(80, 80);
-  return t;
 }

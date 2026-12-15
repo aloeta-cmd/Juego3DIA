@@ -13,7 +13,9 @@ src/
 │   ├── enemies.js       IA de los Cristálidos y proyectiles (lee enemies.json)
 │   ├── enemyModels.js   modelos y animación por partes de los Cristálidos
 │   ├── bossPart.js      Pieza de jefe dañable (núcleo/escudo)
-│   ├── builder.js       Construcción de niveles fusionados + colisiones
+│   ├── builder.js       Construcción de niveles: malla orgánica fusionada + cajas de colisión
+│   ├── organic.js       Formas orgánicas: ruido, losas gastadas, rocas, prismas, chapa, tubos
+│   ├── terrain.js       Costra de sal, suelo ondulado, acantilados, horizonte, charcos y detalle disperso
 │   ├── levelcheck.js    Saneado de niveles (puntos dentro de la geometría)
 │   ├── hud.js, touch.js, input.js, audio.js, effects.js, post.js, ambience.js…
 │   ├── meta.js          Taller y progresión (lee progression.json)
@@ -46,7 +48,15 @@ src/
 
 ## Contrato de un nivel (`build(scene, quality)`)
 
-Devuelve un objeto con: `boxes` (Box3 de colisión), `spawns`, `pickups` (`[tipo, x, y, z]`), `playerStart`, `objects` (lo que hay que retirar de la escena al cambiar de misión), `atmos` (cielo, niebla, luces, polvo y gradación), y opcionalmente `platform` + `ramps`, `anchors` (gancho), `water`, `lamps`, `nests`, `sight` y las anclas de sus objetivos. `builder.js` ofrece cajas, cilindros, cristales y conos fusionados en una sola malla.
+Devuelve un objeto con: `boxes` (Box3 de colisión), `spawns`, `pickups` (`[tipo, x, y, z]`), `playerStart`, `objects` (lo que hay que retirar de la escena al cambiar de misión), `atmos` (cielo, niebla, luces, polvo y gradación), y opcionalmente `platform` + `ramps`, `anchors` (gancho), `water`, `lamps`, `nests`, `sight` y las anclas de sus objetivos. `finish()` de `builder.js` añade `mesh`, `casters` (mallas que proyectan sombra), `floor`, `objects` y `scatter` (detalle con LOD que `main.js` actualiza con la cámara).
+
+#### Escenario orgánico (v1.7)
+
+- **La malla y la colisión van por separado.** Cada pieza de `builder.js` (`slab`, `mass`, `rock`, `container`, `crate`, `barrel`, `turned`, `sheet`, `vault`, `rail`, `lamp`, `cluster`, `border`, `cave`…) dibuja una forma irregular; la colisión es una caja simple, que añade ella misma o `collider()`. La cara superior siempre coincide con la de la caja para poder caminar encima.
+- **No uses `rng()` para decidir colisiones.** Las posiciones aleatorias de la v1.6 están fijadas en `missions/<id>/layout.json`; el azar solo afecta al aspecto. Así la colisión es la misma en todas las calidades.
+- Los estáticos se fusionan por cuadrantes (`chunks: 2`) para descartar lo que no se ve; las rocas y el detalle van instanciados.
+- El suelo nunca sube de y = 0: los pies, el botín y las marcas de bala se apoyan ahí. El relieve se acentúa con las normales.
+- `tests/unit/scenery.test.js` comprueba colisiones, rincones sin salida, navegación de la IA y presupuesto de cada nivel.
 
 ## Contrato de una misión (`class Mission`)
 
@@ -85,7 +95,7 @@ Añade frases a `content/tips.json` (y su traducción en `content/i18n/en.json`;
 4. «Exportar JSON» descarga el nivel. Guárdalo en `src/content/levels/<id>.json` y añade a `content/missions.json` una entrada con `"mode": "waves"` y `"levelData": "<id>"` (ver «Arena del Cristal»).
 5. `npm test` valida el nivel contra `SCHEMAS.level` y comprueba que la misión lo encuentra.
 
-Formato (`SCHEMAS.level`): `id`, `name`, `atmosphere`, `walls`, `playerStart [x,y,z]`, `boxes [{x,y,z,w,h,d,color,nav,glow}]`, `cylinders [{x,y,z,r,h,color,solid}]`, `crystals [{x,y,z,r,h,color}]`, `lamps [[x,y,z]]`, `spawns [[x,y,z]]`, `pickups [{kind,x,y,z}]`, `anchors [[x,y,z]]`. Lo construye `engine/levelFromData.js`; las atmósferas están en `content/atmospheres.json`.
+Formato (`SCHEMAS.level`): `id`, `name`, `atmosphere`, `walls`, `playerStart [x,y,z]`, `boxes [{x,y,z,w,h,d,color,nav,glow}]`, `cylinders [{x,y,z,r,h,color,solid}]`, `crystals [{x,y,z,r,h,color}]`, `lamps [[x,y,z]]`, `spawns [[x,y,z]]`, `pickups [{kind,x,y,z}]`, `anchors [[x,y,z]]`. Lo construye `engine/levelFromData.js`, que viste cada caja con una forma orgánica según su tamaño (`boxStyle`) y conserva la caja como colisión; las atmósferas están en `content/atmospheres.json`.
 
 ### Textos y traducciones
 
