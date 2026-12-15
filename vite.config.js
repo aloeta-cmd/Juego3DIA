@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { threeLigero } from './scripts/three-ligero.mjs';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
 
@@ -45,6 +46,7 @@ export default defineConfig({
     },
   },
   plugins: [
+    threeLigero(),
     {
       name: 'version-json',
       generateBundle() {

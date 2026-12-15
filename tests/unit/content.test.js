@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { RAW, ENEMIES, WEAPON_DEFS, MISSION_LIST } from '../../src/content/index.js';
+import { ENEMIES, WEAPON_DEFS, MISSION_LIST } from '../../src/content/index.js';
+import { RAW } from '../../src/content/raw.js';
 import { validate, validateContent, SCHEMAS } from '../../src/content/schema.js';
 
 describe('contenido del juego', () => {
@@ -59,7 +60,7 @@ describe('el motor no duplica contenido', () => {
     expect((await import('../../src/engine/weapon.js')).WEAPONS).toBe(c.WEAPON_DEFS);
     expect((await import('../../src/engine/settings.js')).DIFFICULTIES).toBe(c.PROGRESSION.difficulties);
     expect((await import('../../src/engine/story.js')).STORY).toBe(c.STORY_DATA.scenes);
-    expect((await import('../../src/engine/i18n.js')).EN_DICT).toBe(c.I18N_EN);
+    expect((await import('../../src/engine/i18n-en.js')).EN_DICT).toBe(RAW.i18n);
     expect((await import('../../src/engine/meta.js')).PERKS).toBe(c.PROGRESSION.perks);
   });
 });

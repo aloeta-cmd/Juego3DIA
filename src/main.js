@@ -493,6 +493,7 @@ const INITIAL_MISSION = testData?.spawns
 const firstLoad = loadMission(INITIAL_MISSION);
 
 // ---------- Ajustes ----------
+let langReady = Promise.resolve();
 function applySettings() {
   input.sensitivity = settings.sens;
   input.padSens = settings.padSens;
@@ -593,12 +594,14 @@ applySettings();
 function applyLanguage() {
   const want = settings.lang || ((navigator.language || 'es').toLowerCase().startsWith('es') ? 'es' : 'en');
   $('set-lang').value = want;
-  if (want === getLang() && applyLanguage.done) return;
-  applyLanguage.done = true;
-  setLang(want);
-  hud.cache = {};
-  watchDOM(want === 'en');
-  translateDOM(document.body);
+  if (want === applyLanguage.last) return;
+  applyLanguage.last = want;
+  langReady = setLang(want).then(() => {
+    if (applyLanguage.last !== want) return; // se volvió a cambiar mientras se descargaba
+    hud.cache = {};
+    watchDOM(getLang() === 'en');
+    translateDOM(document.body);
+  });
 }
 
 // ---------- Táctil / móvil ----------
@@ -1383,7 +1386,7 @@ function ambience(dt, time) {
 }
 
 // el bucle arranca cuando la primera misión está cargada
-firstLoad.then(() => {
+Promise.all([firstLoad, langReady]).then(() => {
   player.update(0, input, 1);
   renderer.setAnimationLoop(frame);
   document.body.classList.add('ready');
