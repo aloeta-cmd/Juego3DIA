@@ -465,6 +465,7 @@ function applyQuality() {
     sun.shadow.map = null;
   }
   sun.shadow.mapSize.set(quality.shadowMap, quality.shadowMap);
+  if (game.level?.scatter) game.level.scatter.shadows = quality.shadows;
   if (game.level) for (const m of game.level.casters ?? [game.level.mesh]) m.castShadow = quality.shadows;
   for (const e of game.enemies) e.body.castShadow = quality.enemyShadows;
   effects.scale = quality.particles;

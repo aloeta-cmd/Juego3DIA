@@ -54,7 +54,7 @@ Devuelve un objeto con: `boxes` (Box3 de colisión), `spawns`, `pickups` (`[tipo
 
 - **La malla y la colisión van por separado.** Cada pieza de `builder.js` (`slab`, `mass`, `rock`, `container`, `crate`, `barrel`, `turned`, `sheet`, `vault`, `rail`, `lamp`, `cluster`, `border`, `cave`…) dibuja una forma irregular; la colisión es una caja simple, que añade ella misma o `collider()`. La cara superior siempre coincide con la de la caja para poder caminar encima.
 - **No uses `rng()` para decidir colisiones.** Las posiciones aleatorias de la v1.6 están fijadas en `missions/<id>/layout.json`; el azar solo afecta al aspecto. Así la colisión es la misma en todas las calidades.
-- Los estáticos se fusionan por cuadrantes (`chunks: 2`) para descartar lo que no se ve; las rocas y el detalle van instanciados.
+- Los estáticos se fusionan en 9 sectores (`chunks: 2`) para descartar lo que no se ve; las rocas y el detalle van instanciados.
 - El suelo nunca sube de y = 0: los pies, el botín y las marcas de bala se apoyan ahí. El relieve se acentúa con las normales.
 - `tests/unit/scenery.test.js` comprueba colisiones, rincones sin salida, navegación de la IA y presupuesto de cada nivel.
 
@@ -95,7 +95,7 @@ Añade frases a `content/tips.json` (y su traducción en `content/i18n/en.json`;
 4. «Exportar JSON» descarga el nivel. Guárdalo en `src/content/levels/<id>.json` y añade a `content/missions.json` una entrada con `"mode": "waves"` y `"levelData": "<id>"` (ver «Arena del Cristal»).
 5. `npm test` valida el nivel contra `SCHEMAS.level` y comprueba que la misión lo encuentra.
 
-Formato (`SCHEMAS.level`): `id`, `name`, `atmosphere`, `walls`, `playerStart [x,y,z]`, `boxes [{x,y,z,w,h,d,color,nav,glow}]`, `cylinders [{x,y,z,r,h,color,solid}]`, `crystals [{x,y,z,r,h,color}]`, `lamps [[x,y,z]]`, `spawns [[x,y,z]]`, `pickups [{kind,x,y,z}]`, `anchors [[x,y,z]]`. Lo construye `engine/levelFromData.js`, que viste cada caja con una forma orgánica según su tamaño (`boxStyle`) y conserva la caja como colisión; las atmósferas están en `content/atmospheres.json`.
+Formato (`SCHEMAS.level`): `id`, `name`, `atmosphere`, `walls`, `ring` (`acantilado` o `gradas`), `crown {x,y,z,r,h,color}` (escultura central), `playerStart [x,y,z]`, `boxes [{x,y,z,w,h,d,color,nav,glow,style}]` (`style`: `losa`, `masa`, `roca`, `ruina` o `cresta`), `cylinders [{x,y,z,r,h,color,solid}]`, `crystals [{x,y,z,r,h,color}]`, `lamps [[x,y,z]]`, `spawns [[x,y,z]]`, `pickups [{kind,x,y,z}]`, `anchors [[x,y,z]]`. Lo construye `engine/levelFromData.js`, que viste cada caja con una forma orgánica según su tamaño (`boxStyle`) y conserva la caja como colisión; las atmósferas están en `content/atmospheres.json`.
 
 ### Textos y traducciones
 

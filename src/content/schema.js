@@ -201,8 +201,19 @@ export const SCHEMAS = {
       playerStart: { array: 'number', min: 3 },
       boxes: {
         array: {
-          object: { x: 'number', y: 'number', z: 'number', w: 'number', h: 'number', d: 'number', color: 'color', nav: 'boolean', glow: 'boolean' },
-          optional: ['nav', 'glow', 'y'],
+          object: {
+            x: 'number',
+            y: 'number',
+            z: 'number',
+            w: 'number',
+            h: 'number',
+            d: 'number',
+            color: 'color',
+            nav: 'boolean',
+            glow: 'boolean',
+            style: { enum: ['losa', 'masa', 'roca', 'ruina', 'cresta'] },
+          },
+          optional: ['nav', 'glow', 'y', 'style'],
         },
       },
       cylinders: {
@@ -214,8 +225,10 @@ export const SCHEMAS = {
       pickups: { array: { object: { kind: { enum: ['ammo', 'health'] }, x: 'number', y: 'number', z: 'number' }, optional: ['y'] } },
       anchors: { array: { array: 'number', min: 3 } },
       walls: 'boolean',
+      ring: { enum: ['acantilado', 'gradas'] }, // forma del borde
+      crown: { object: { x: 'number', y: 'number', z: 'number', r: 'number', h: 'number', color: 'color' } }, // escultura central
     },
-    optional: ['cylinders', 'crystals', 'lamps', 'pickups', 'anchors', 'walls', 'name'],
+    optional: ['cylinders', 'crystals', 'lamps', 'pickups', 'anchors', 'walls', 'ring', 'crown', 'name'],
   },
 };
 

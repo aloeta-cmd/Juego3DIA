@@ -21,7 +21,7 @@ const LEVELS = {
   arena: (scene, q) => buildFromData(arena, scene, q),
 };
 // triángulos estáticos del nivel completo (sin contar la pasada de sombras) y mallas
-const BUDGET = { alta: { tris: 100000, meshes: 18 }, baja: { tris: 50000, meshes: 18 } };
+const BUDGET = { alta: { tris: 110000, meshes: 32 }, baja: { tris: 60000, meshes: 30 } };
 const R = 0.4,
   H = 1.8;
 

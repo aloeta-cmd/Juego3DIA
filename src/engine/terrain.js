@@ -131,7 +131,7 @@ export function cornerBoxes(half, r, h) {
     s = half - r;
   for (const sx of [-1, 1])
     for (const sz of [-1, 1])
-      for (const a of [0.3, 0.62, 0.95, 1.27]) {
+      for (const a of r > 10 ? [0.12, 0.28, 0.44, 0.6, 0.76, 0.92, 1.08, 1.24, 1.4] : [0.3, 0.62, 0.95, 1.27]) {
         const x = s + Math.cos(a) * r,
           z = s + Math.sin(a) * r;
         out.push(
@@ -144,33 +144,52 @@ export function cornerBoxes(half, r, h) {
   return out;
 }
 
+/** Gradas de anfiteatro: cinco bancos de roca. */
+const TIERS = [
+  [-0.1, -0.02],
+  [0.05, 0.16],
+  [1.5, 0.18],
+  [1.65, 0.36],
+  [3.2, 0.38],
+  [3.35, 0.56],
+  [5, 0.58],
+  [5.15, 0.77],
+  [6.9, 0.79],
+  [7.05, 0.98],
+  [9.5, 1],
+];
+
 /** Acantilado erosionado con repisas. `open`: huecos [{ x, z, r }] donde la pared se retira (portones). */
-export function cliffs({ half = 50, r = 8, height = [5.6, 9.5], cols = 150, seed = 1, open = [] } = {}) {
+export function cliffs({ half = 50, r = 8, height = [5.6, 9.5], cols = 150, seed = 1, open = [], tiers = false } = {}) {
   // [retirada, altura relativa] de cada estrato, de abajo arriba
-  const prof = [
-    [-0.1, -0.02],
-    [0.1, 0.13],
-    [0.45, 0.16],
-    [0.35, 0.34],
-    [1.0, 0.37],
-    [0.85, 0.6],
-    [1.6, 0.64],
-    [1.7, 0.9],
-    [2.6, 1],
-    [5.5, 1.03],
-  ];
+  const prof = tiers
+    ? TIERS
+    : [
+        [-0.1, -0.02],
+        [0.1, 0.13],
+        [0.45, 0.16],
+        [0.35, 0.34],
+        [1.0, 0.37],
+        [0.85, 0.6],
+        [1.6, 0.64],
+        [1.7, 0.9],
+        [2.6, 1],
+        [5.5, 1.03],
+      ];
   return grid(cols, prof.length - 1, (i, j) => {
     const u = (i % cols) / cols;
     const p = roundedSquare(u, half, r);
     const ang = u * Math.PI * 2,
       cx = Math.cos(ang) * 9,
       cz = Math.sin(ang) * 9;
-    const H = lerp(height[0], height[1], noise(cx * 0.8 + seed, 1, cz * 0.8));
+    const H = lerp(height[0], height[1], tiers ? 0.45 : noise(cx * 0.8 + seed, 1, cz * 0.8));
     const [d, y] = prof[j];
-    const gully = Math.max(0, fbm(cx * 2.6, j * 0.25 + seed, cz * 2.6)) * 1.7 * Math.min(1, j / 3);
+    const gully = Math.max(0, fbm(cx * 2.6, j * 0.25 + seed, cz * 2.6)) * (tiers ? 0.35 : 1.7) * Math.min(1, j / 3);
+    // gradas: tramos derrumbados y pasillos que las cortan
+    const ruin = tiers && j > 1 ? Math.max(0, noise(cx * 1.4 + 20, 3, cz * 1.4) - 0.6) * 1.2 + (Math.floor(i / 2) % 9 === 0 ? 0.22 : 0) : 0;
     let off = d + gully + (j ? fbm(cx * 5, j * 1.7, cz * 5) * 0.28 : 0);
     for (const o of open) off += 5 * (1 - smoothstep(Math.hypot(p.x - o.x, p.z - o.z), o.r, o.r + 1.6));
-    return [p.x + p.nx * off, H * y + (j > 1 ? fbm(cx * 4, j, cz * 4 + seed) * 0.3 : 0), p.z + p.nz * off];
+    return [p.x + p.nx * off, H * y * (1 - ruin) + (j > 1 ? fbm(cx * 4, j, cz * 4 + seed) * (tiers ? 0.1 : 0.3) : 0), p.z + p.nz * off];
   });
 }
 
@@ -280,22 +299,96 @@ export function drift(x0, z0, x1, z1, { high = 0.28, wide = 0.9, seed = 0, uvSca
   );
 }
 
-/** Mancha de salmuera de contorno irregular. */
-export function puddle(x, z, r, y = 0.014, seed = 0) {
-  const n = 18;
+/** Mancha de salmuera de contorno irregular: oscura en el centro, orilla clara de sal. */
+export function puddle(x, z, r, y = 0.014, seed = 0, n = 18) {
+  const RINGS = [
+    [0.5, 0.55],
+    [0.86, 0.95],
+    [1, 1.7],
+  ]; // prettier-ignore — [radio, claridad]
   const pos = [x, y, z],
+    col = [0.45, 0.45, 0.45],
     idx = [];
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2;
-    const k = r * (0.72 + noise(Math.cos(a) * 1.3 + seed + 5, x, Math.sin(a) * 1.3 + 5) * 0.56);
-    pos.push(x + Math.cos(a) * k * 1.25, y, z + Math.sin(a) * k);
-    idx.push(0, ((i + 1) % n) + 1, i + 1);
-  }
+  RINGS.forEach(([q, k], j) => {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const rr = q * r * (0.72 + noise(Math.cos(a) * 1.3 + seed + 5, x, Math.sin(a) * 1.3 + 5) * 0.56);
+      pos.push(x + Math.cos(a) * rr * 1.25, y, z + Math.sin(a) * rr);
+      col.push(k, k, k);
+      const p = 1 + j * n + i,
+        m = 1 + j * n + ((i + 1) % n);
+      if (!j) idx.push(0, m, p);
+      else idx.push(p - n, m, p, p - n, m - n, m);
+    }
+  });
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(pos.flatMap((_, i) => (i % 3 ? [] : [pos[i] / 3, pos[i + 2] / 3])), 2)); // prettier-ignore
   g.setIndex(idx);
   g.computeVertexNormals();
   return g;
+}
+
+/** Capa de costra ondulada sobre una superficie plana a la altura y (terrazas): suaviza y da textura. */
+export function capSurface(x0, x1, z0, z1, y, { seed = 0, uvScale = 1 / 11, step = 1.6, tints = [0xffffff, 0xffffff], relief = 6, light = 1 } = {}) {
+  const cols = Math.max(3, Math.round((x1 - x0) / step)),
+    rows = Math.max(3, Math.round((z1 - z0) / step));
+  const h = (x, z) => fbm(x * 0.3 + seed, 1, z * 0.3) * 0.5 + fbm(x * 0.75, seed, z * 0.75) * 0.25;
+  const g = grid(cols, rows, (i, j) => {
+    const x = x0 + ((x1 - x0) * i) / cols,
+      z = z0 + ((z1 - z0) * j) / rows;
+    const edge = i === 0 || j === 0 || i === cols || j === rows;
+    return [x, edge ? y - 0.01 : y + 0.03 + h(x, z) * 0.025, z];
+  }, { flip: true, uv: p => [p[0] * uvScale, p[2] * uvScale] }); // prettier-ignore
+  const p = g.attributes.position,
+    n = g.attributes.normal,
+    col = new Float32Array(p.count * 3);
+  const A = new THREE.Color(tints[0]),
+    B = new THREE.Color(tints[1]),
+    c = new THREE.Color(),
+    v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      z = p.getZ(i),
+      e = 0.5;
+    v.set((h(x - e, z) - h(x + e, z)) * 0.06 * relief, 1, (h(x, z - e) - h(x, z + e)) * 0.06 * relief).normalize();
+    n.setXYZ(i, v.x, v.y, v.z);
+    c.copy(A).lerp(B, smoothstep(noise(x * 0.16 + 7, seed, z * 0.16), 0.25, 0.75));
+    c.multiplyScalar((0.8 + noise(x * 0.6, 5, z * 0.6) * 0.35) * light);
+    col.set([c.r, c.g, c.b], i * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return g;
+}
+
+/** Mapa de normales de ondas, repetible: suma de senos con periodos enteros. */
+export function rippleNormals(size = 128) {
+  const W = [[3, 1, 1], [-2, 4, 0.8], [5, -3, 0.5], [1, -6, 0.45], [-7, -4, 0.3], [9, 5, 0.2]]; // prettier-ignore
+  const d = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      let dx = 0,
+        dy = 0;
+      W.forEach(([a, b, k], i) => {
+        const s = Math.cos(((a * x + b * y) / size) * Math.PI * 2 + i * 1.7) * k;
+        dx += (s * a) / Math.hypot(a, b);
+        dy += (s * b) / Math.hypot(a, b);
+      });
+      const l = 1 / Math.hypot(dx * 0.3, dy * 0.3, 1),
+        o = (y * size + x) * 4;
+      d[o] = (dx * 0.3 * l * 0.5 + 0.5) * 255;
+      d[o + 1] = (dy * 0.3 * l * 0.5 + 0.5) * 255;
+      d[o + 2] = (l * 0.5 + 0.5) * 255;
+      d[o + 3] = 255;
+    }
+  const t = new THREE.DataTexture(d, size, size);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
+  return t;
 }
 
 // ---------- Horizonte ----------
@@ -359,47 +452,72 @@ const _m = new THREE.Matrix4(),
   _s = new THREE.Vector3();
 
 /**
- * Detalle pequeño instanciado (piedras, cristales, hierba) con nivel de detalle
- * por distancia: solo se dibuja lo que está cerca y se encoge antes de desaparecer.
+ * Nivel de detalle por distancia. Reúne tres cosas que se actualizan al moverse:
+ * instancias cercanas (piedras, hierba), rocas con malla de cerca y de lejos, y
+ * mallas de detalle fino (barandillas, flejes) que se ocultan a partir de `cut`.
  */
 export class Scatter {
-  constructor(range) {
+  constructor(range, cut = 60) {
     this.range = range;
+    this.cut = cut;
     this.group = new THREE.Group();
     this.kinds = [];
+    this.fine = [];
     this.last = new THREE.Vector3(1e9, 0, 0);
   }
 
-  /** items: [{ x, y, z, s, sy, ry, tilt, color }] */
-  add(geometry, material, items) {
-    if (!items.length) return;
+  /**
+   * items: [{ x, y, z, s, sy, ry, tilt, color }] o [{ x, z, m, rgb }] con la matriz ya hecha.
+   * min/max: distancias entre las que se dibuja; con `fade` se encoge antes de desaparecer.
+   */
+  add(geometry, material, items, { min = 0, max = this.range, fade = true } = {}) {
+    if (!items.length) return null;
     const mesh = new THREE.InstancedMesh(geometry, material, items.length);
     mesh.frustumCulled = false;
     mesh.receiveShadow = true;
     const c = new THREE.Color();
-    items.forEach(it => (it.rgb = c.set(it.color).toArray()));
+    for (const it of items) it.rgb ??= c.set(it.color).toArray();
     mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(items.length * 3), 3);
-    this.kinds.push({ mesh, items });
+    this.kinds.push({ mesh, items, min, max, fade });
     this.group.add(mesh);
+    return mesh;
+  }
+
+  /** Malla de detalle fino: solo visible cerca. */
+  addFine(mesh) {
+    mesh.geometry.computeBoundingBox();
+    this.fine.push({ mesh, box: mesh.geometry.boundingBox });
+    this.group.add(mesh);
+  }
+
+  /** Sector que deja de proyectar sombra cuando queda lejos. */
+  addCaster(mesh) {
+    mesh.geometry.computeBoundingBox();
+    (this.casters ??= []).push({ mesh, box: mesh.geometry.boundingBox });
   }
 
   update(cam) {
     if (cam.distanceToSquared(this.last) < 2.25) return;
     this.last.copy(cam);
-    const R = this.range;
-    for (const { mesh, items } of this.kinds) {
+    for (const { mesh, box } of this.fine) mesh.visible = box.distanceToPoint(cam) < this.cut;
+    if (this.shadows !== false) for (const { mesh, box } of this.casters ?? []) mesh.castShadow = box.distanceToPoint(cam) < this.cut * 0.2;
+    for (const { mesh, items, min, max, fade } of this.kinds) {
       let n = 0;
       for (const it of items) {
         const d = Math.hypot(it.x - cam.x, it.z - cam.z);
-        if (d > R) continue;
-        const k = it.s * Math.min(1, (R - d) / (R * 0.2));
-        _q.setFromEuler(_e.set(it.tilt || 0, it.ry, 0));
-        _m.compose(_p.set(it.x, it.y, it.z), _q, _s.set(k, k * (it.sy || 1), k));
-        mesh.setMatrixAt(n, _m);
+        if (d >= max || d < min) continue;
+        if (it.m) mesh.setMatrixAt(n, it.m);
+        else {
+          const k = it.s * (fade ? Math.min(1, (max - d) / (max * 0.2)) : 1);
+          _q.setFromEuler(_e.set(it.tilt || 0, it.ry, 0));
+          _m.compose(_p.set(it.x, it.y, it.z), _q, _s.set(k, k * (it.sy || 1), k));
+          mesh.setMatrixAt(n, _m);
+        }
         mesh.instanceColor.setXYZ(n, ...it.rgb);
         n++;
       }
       mesh.count = n;
+      mesh.visible = n > 0;
       mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
     }
   }

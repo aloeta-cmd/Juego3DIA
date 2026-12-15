@@ -6,7 +6,7 @@ import { chromium } from '@playwright/test';
 
 const [out, cell = '480', tags = 'antes,despues', levels = 'salina,refineria,cavernas,nucleo,arena'] = process.argv.slice(2);
 const NAMES = { salina: 'La Salina', refineria: 'La Refinería', cavernas: 'Cavernas de Salmuera', nucleo: 'El Núcleo', arena: 'Arena del Cristal' };
-const T = { antes: 'Antes (v1.6)', despues: 'Después (v1.7)' };
+const T = { antes: process.env.ANTES ?? 'Antes (v1.6)', despues: process.env.DESPUES ?? 'Después (v1.7)' };
 const src = (t, l, n) => `data:image/jpeg;base64,${readFileSync(`${process.env.CAPTURAS ?? 'docs/escenario'}/${t}-${l}-${n}.jpg`).toString('base64')}`;
 const list = tags.split(',');
 const html = `<style>body{margin:0;background:#120c17;color:#f6ece6;font:600 15px system-ui;width:max-content}

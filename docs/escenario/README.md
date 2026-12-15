@@ -4,6 +4,50 @@ Comparativa completa: [`comparativa.png`](comparativa.png). Capturas sueltas: `a
 
 La paleta, el cielo, la niebla y las luces no cambian. Cambia la geometría.
 
+## Segunda pasada (v1.7.1)
+
+Comparativa de los niveles tocados: [`v1.7.1/comparativa.png`](v1.7.1/comparativa.png).
+
+- **Refinería**: los contenedores son ahora depósitos horizontales y tolvas nervadas; las cajas, bobinas, bidones anchos, jaulas de bombonas y arcones con nervaduras. Naves con costillas, chimeneas y tuberías con codos; pasarelas altas con barandilla; horizonte industrial.
+- **Arena**: gradas derruidas, ruinas estriadas, crestas de prismas, columnas retorcidas y corona central. La corona añade 5 cajas de colisión pequeñas, una por cuerno, y las esquinas del recinto son más redondas.
+- **Cavernas**: agua con ondas, costra y charcos en las terrazas, estalagmitas bajo las estalactitas y 6 columnas con colisión que sirven de cobertura.
+
+### Presupuesto vigente
+
+| Calidad | Triángulos del escenario por fotograma, con sombras | Piedras, hierba y cristales | Detalle fino visible hasta |
+| --- | --- | --- | --- |
+| Alta | ≤ 120 000 | 100 % | 60 m |
+| Media | ≤ 110 000 | 65 % | 44 m |
+| Baja | ≤ 60 000 | 35 % | 32 m |
+
+`tools/escenario/capturar.mjs` termina con error si un nivel lo supera. Los enemigos, el arma y los efectos van aparte.
+
+### Rendimiento de la v1.7.1
+
+Draw calls y triángulos: máximo de las 4 vistas fijas, sin enemigos. Milisegundos: mediana por fotograma en partida, con 10 enemigos, pantalla de 844×390 a 2×, y la CPU frenada ×4 (`tools/escenario/movil.mjs`). Para 60 FPS hacen falta menos de 16,7 ms.
+
+| Calidad | Nivel | Draw calls (v1.7.0 → v1.7.1) | Triángulos con sombras | CPU ×4, ms | CPU ×4 + GPU, ms | p95 final, ms |
+| --- | --- | --- | --- | --- | --- | --- |
+| Alta | Salina | 67 → 80 | 157,8k → 100,7k | 5 → 4,6 | 10,6 → 10,8 | 12,4 |
+| Alta | Refinería | 54 → 66 | 142,9k → 118,3k | 4,6 → 4,3 | 10,7 → 10,8 | 12,2 |
+| Alta | Cavernas | 65 → 69 | 85,9k → 90,7k | 4,2 → 4,1 | 10,4 → 10,6 | 12 |
+| Alta | Núcleo | 35 → 35 | 44,7k → 39,5k | 4 → 3,4 | 10,4 → 9,8 | 10,8 |
+| Alta | Arena | 37 → 41 | 43,3k → 66,3k | 3,5 → 3,2 | 9,4 → 9,2 | 10,5 |
+| Media | Salina | 54 → 67 | 148,9k → 89,9k | 4,4 → 4 | 7,7 → 7,2 | 8,5 |
+| Media | Refinería | 41 → 52 | 136,7k → 106,3k | 4,3 → 3,8 | 7,7 → 7,2 | 8,6 |
+| Media | Cavernas | 52 → 56 | 81,9k → 80,5k | 4 → 4 | 7,4 → 7,4 | 8,5 |
+| Media | Núcleo | 22 → 22 | 44,5k → 35,3k | 3,2 → 3,4 | 6,3 → 6,5 | 7,6 |
+| Media | Arena | 24 → 28 | 41,8k → 61,7k | 2,7 → 3 | 5,7 → 6,1 | 7,5 |
+| Baja | Salina | 37 → 47 | 45,6k → 44,6k | 3,2 → 3,4 | 5 → 5 | 6 |
+| Baja | Refinería | 30 → 41 | 41,3k → 48,6k | 3,2 → 3,5 | 4,9 → 5,4 | 6,4 |
+| Baja | Cavernas | 42 → 48 | 30,1k → 41,2k | 3,1 → 3,3 | 4,9 → 5,2 | 6,3 |
+| Baja | Núcleo | 17 → 17 | 15,8k → 15,1k | 2,7 → 2,6 | 4,4 → 4,4 | 5,3 |
+| Baja | Arena | 16 → 20 | 14,2k → 26,0k | 2,2 → 2,2 | 3,8 → 3,9 | 4,8 |
+
+- Se miden milisegundos y no FPS porque los FPS de Chrome sin límite no cambiaban ni con la CPU frenada.
+- **El freno solo afecta a la CPU.** La GPU es la del Mac de prueba, mucho más rápida que la de un móvil, así que estas cifras no garantizan 60 FPS en uno real.
+- Había otros procesos pesados en el equipo durante la medición. Diferencias de unas décimas de milisegundo son ruido.
+
 ## Auditoría: qué era cuadrado en la v1.6
 
 | Nivel | Elemento | Era | Ahora |
@@ -36,7 +80,7 @@ Piedras, cristales pequeños y hierba seca (esta solo a cielo abierto) van insta
 - Ese relleno corrige un fallo anterior: detrás de las terrazas quedaba un foso de 1 m y, tras la escalinata noroeste, un pozo del que solo se salía con el gancho.
 - `tests/unit/scenery.test.js` comprueba en los 5 niveles que no falte ninguna colisión, que el jugador pueda volver al inicio desde cualquier sitio al que llegue andando y saltando, y que la IA tenga camino desde cada punto de aparición.
 
-## Presupuesto por nivel
+## Presupuesto por nivel (v1.7.0, sustituido por el de la v1.7.1)
 
 | Calidad | Triángulos del nivel (sin sombras) | Mallas del nivel | Triángulos dibujados por fotograma, con sombras |
 | --- | --- | --- | --- |

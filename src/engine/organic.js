@@ -223,3 +223,82 @@ export function sheet(x0, z0, x1, z1, y0, h, { pitch = 0.8, depth = 0.07, both =
     );
   return both ? [face(1), face(-1)] : [face(1)];
 }
+
+/**
+ * Casco de planta rectangular con esquinas redondeadas. Perfil [[entrante, y], …] de
+ * abajo arriba (positivo = hacia dentro). `rib` ondula el contorno: nervaduras verticales.
+ */
+export function shell(w, d, profile, { r = 0.5, arc = 4, pitch = 0.6, rib = 0, crown = 0.06 } = {}) {
+  const ring = []; // [x, z, nx, nz, onda]
+  const side = (x0, z0, x1, z1, nx, nz) => {
+    const L = Math.hypot(x1 - x0, z1 - z0),
+      n = rib ? Math.max(2, Math.round(L / pitch) * 2) : 1;
+    for (let i = 0; i < n; i++) {
+      const t = rib ? (Math.floor(i / 2) + (i % 2 ? 0.42 : 0)) / (n / 2) : 0;
+      ring.push([x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, nx, nz, i % 2 ? rib : 0]);
+    }
+  };
+  const X = w / 2 - r,
+    Z = d / 2 - r;
+  const corner = (cx, cz, a0) => {
+    for (let i = 0; i < arc; i++) {
+      const a = a0 + (i / arc) * (Math.PI / 2);
+      ring.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r, Math.cos(a), Math.sin(a), 0]);
+    }
+  };
+  side(w / 2, -Z, w / 2, Z, 1, 0);
+  corner(X, Z, 0);
+  side(X, d / 2, -X, d / 2, 0, 1);
+  corner(-X, Z, Math.PI / 2);
+  side(-w / 2, Z, -w / 2, -Z, -1, 0);
+  corner(-X, -Z, Math.PI);
+  side(-X, -d / 2, X, -d / 2, 0, -1);
+  corner(X, -Z, Math.PI * 1.5);
+  const n = ring.length,
+    last = profile[profile.length - 1];
+  const rows = [...profile, [null, last[1] + crown]];
+  return grid(
+    n,
+    rows.length - 1,
+    (i, j) => {
+      const [x, z, nx, nz, o] = ring[i % n];
+      const [off, y] = rows[j];
+      if (off === null) return [0, y, 0]; // tapa en abanico
+      const k = off + (j > 0 && j < profile.length - 1 ? o : 0);
+      return [x - nx * k, y, z - nz * k];
+    },
+    { flip: true },
+  );
+}
+
+/** Cuerno: tubo curvo que se afina de r0 a r1. */
+export function horn(pts, r0, r1, seg = 12, radial = 7) {
+  const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)));
+  const g = new THREE.TubeGeometry(curve, seg, 1, radial, false);
+  const p = g.attributes.position;
+  for (let i = 0; i <= seg; i++) {
+    const o = curve.getPointAt(i / seg),
+      r = mix(r0, r1, (i / seg) ** 1.3) * (i % 2 ? 1.06 : 0.97);
+    for (let j = 0; j <= radial; j++) {
+      const k = i * (radial + 1) + j;
+      _v.fromBufferAttribute(p, k).sub(o).multiplyScalar(r).add(o);
+      p.setXYZ(k, _v.x, _v.y, _v.z);
+    }
+  }
+  return g;
+}
+
+/** Columna retorcida de cristal erosionado. */
+export function twisted(r, h, seed = 0, seg = 7, rows = 9) {
+  const prof = Array.from({ length: rows + 1 }, (_, i) => {
+    const t = i / rows;
+    return [r * (1.12 - 0.5 * t + 0.16 * Math.sin(t * 9 + seed) * (1 - t * 0.4)), h * t - (i ? 0 : 0.15)];
+  });
+  return warp(lathe([...prof, [0, h + r * 0.2]], seg), p => {
+    const a = p.y * 0.34 + fbm(p.y * 0.6, seed) * 0.5,
+      c = Math.cos(a),
+      s = Math.sin(a);
+    const lean = Math.sin(p.y * 0.8 + seed) * r * 0.12;
+    p.set(p.x * c - p.z * s + lean, p.y, p.x * s + p.z * c);
+  });
+}

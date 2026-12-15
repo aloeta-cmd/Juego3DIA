@@ -47,6 +47,9 @@ export const VISTAS = {
   ],
 };
 
+// triángulos por fotograma del escenario, con sombras
+const LIMITE = { alta: 120000, media: 110000, baja: 60000 };
+
 const server = createServer((req, res) => {
   const path = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/Juego3DIA\//, '') || 'index.html';
   const f = join(resolve(dist), path);
@@ -129,8 +132,10 @@ try {
       }
       if (rows.length) {
         const max = k => Math.max(...rows.map(r => r[k]));
+        const excede = max('triangles') > LIMITE[quality];
+        if (excede) failed = true;
         console.log(
-          `${quality.padEnd(5)} ${id.padEnd(10)} calls ${max('calls')}  tri ${max('triangles')}  fps mín ${Math.min(...rows.map(r => r.fps))}  (${rows.map(r => r.fps).join(' ')})`,
+          `${quality.padEnd(5)} ${id.padEnd(10)} calls ${max('calls')}  tri ${max('triangles')}  fps mín ${Math.min(...rows.map(r => r.fps))}  (${rows.map(r => r.fps).join(' ')})${excede ? '  EXCEDE EL PRESUPUESTO' : ''}`,
         );
       }
     }

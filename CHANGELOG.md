@@ -2,6 +2,21 @@
 
 Todas las versiones de Salinar. Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versionado semántico.
 
+## [1.7.1] — 2026-12-15 · Salina orgánica: segunda pasada
+
+### Cambiado
+
+- **La Refinería** deja de leerse cuadrada: depósitos horizontales de tapas redondas con pasarela, tolvas nervadas, bobinas de cable y jaulas de bombonas en lugar de cajas; naves con costillas, linterna, chimeneas y tuberías con codos; torre de una pieza con zócalo y cornisa; pasarelas altas de celosía con barandilla y un horizonte industrial irregular (torres de destilación, esferas, antorchas, grúas).
+- **Arena del Cristal**: anfiteatro de gradas derruidas con arcos y cristales, ruinas estriadas, crestas de prismas, columnas retorcidas y una corona central de cuernos con un corazón suspendido.
+- **Cavernas**: agua con ondas en movimiento y color según la orilla, costra ondulada y charcos sobre las terrazas, una estalagmita bajo cada estalactita donde hay sitio y seis columnas completas que sirven de cobertura.
+- El formato de niveles admite `ring`, `crown` y `style` por caja, todos opcionales.
+
+### Rendimiento
+
+- Nivel de detalle según la calidad: rocas con malla de cerca y de lejos, barandillas y flejes ocultos a distancia, y menos piedras, hierba y cristales en media y baja. Las sombras de los sectores lejanos no se dibujan.
+- Presupuesto del escenario por fotograma, con sombras: ≤ 120k triángulos en alta, ≤ 110k en media y ≤ 60k en baja. La Salina baja de 158k a unos 100k en alta (cifras en `docs/escenario/README.md`).
+- `tools/escenario/movil.mjs` mide el coste por fotograma en partida con la CPU frenada ×4.
+
 ## [1.7.0] — 2026-12-15 · Salina orgánica
 
 ### Cambiado

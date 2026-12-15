@@ -63,11 +63,23 @@ export function buildRefineria(scene, quality) {
   // ---------- Torre del faro (centro) ----------
   const P = 4,
     PH = 4.5;
-  B.slab(0, 0, 0, 2 * P, PH, 2 * P, C.concrete, { bevel: 0.18, rough: 0.1, rust: 0.25, cell: 1.5, skirt: { high: 0.5, wide: 1.2 } });
-  B.slab(0, PH - 0.2, 0, 2 * P + 0.4, 0.21, 2 * P + 0.4, C.concreteD, { collide: false, bevel: 0.07, cell: 1.6 });
+  // zócalo, fuste nervado y cornisa de una pieza, con las esquinas redondeadas
+  B.hull(0, 0, 0, 2 * P, PH, 2 * P, C.concrete, {
+    r: 1.15,
+    pitch: 1.35,
+    rib: 0.16,
+    crown: 0,
+    cell: 1,
+    rust: 0.3,
+    profile: [[-0.22, 0], [-0.2, 0.35], [0.12, 0.55], [0.14, 2.3], [0.02, 2.4], [0.02, 2.75], [0.14, 2.85], [0.1, PH - 0.6], [-0.2, PH - 0.4], [-0.22, PH - 0.06], [-0.12, PH]], // prettier-ignore
+    skirt: true,
+  });
+  // bajantes con codo en las caras libres
+  for (const s of [-1, 1])
+    for (const z of [-1.4, 1.1, 1.7]) B.bent([[s * (P - 0.3), PH - 0.9, z], [s * (P + 0.12), PH - 1, z], [s * (P + 0.16), PH - 1.5, z], [s * (P + 0.16), 1, z], [s * (P + 0.12), 0.4, z + 0.1], [s * (P - 0.2), 0.3, z + 0.1]], z > 1.5 ? 0.09 : 0.13, z > 1.5 ? C.hazard : C.metalL, { seg: 14, radial: 7, rust: 0.4 }); // prettier-ignore
   for (let i = 0; i < 9; i++) {
     const h = (i + 1) * 0.5;
-    const o = { nav: false, bevel: 0.09, rough: 0.05, cell: 1.5 };
+    const o = { nav: false, bevel: 0.09, rough: 0.05, cell: 2.4 };
     B.slab(-2, 0, P + (8 - i) * 0.8 + 0.4, 3, h, 0.8, i % 2 ? C.concrete : C.concreteD, o);
     B.slab(2, 0, -P - (8 - i) * 0.8 - 0.4, 3, h, 0.8, i % 2 ? C.concrete : C.concreteD, o);
   }
@@ -82,8 +94,8 @@ export function buildRefineria(scene, quality) {
     for (const sz of [-1, 1]) {
       const x = sx * P,
         z = sz * P;
-      B.slab(x, 0, z, 0.6, PH * 0.7, 0.6, C.concreteD, { collide: false, bevel: 0.13, flare: 0.1, cell: 1.2 });
-      B.tube([x, 0, z], [x - sx * 0.12, PH + 3, z - sz * 0.12], 0.17, C.metalD, { r2: 0.1, rust: 0.5 });
+      B.turned(x - sx * 0.35, 0, z - sz * 0.35, [[0.62, 0], [0.5, 0.3], [0.42, 0.5], [0.42, 2.9], [0.5, 3], [0.46, 3.2], [0.2, 3.5], [0, 3.55]], C.metal, { seg: 10, rust: 0.6 }); // prettier-ignore
+      B.tube([x - sx * 0.2, 3.3, z - sz * 0.2], [x - sx * 0.2, PH + 3, z - sz * 0.12], 0.17, C.metalD, { r2: 0.1, rust: 0.5 });
     }
 
   // ---------- Depósitos gigantes ----------
@@ -118,7 +130,7 @@ export function buildRefineria(scene, quality) {
         [0, 11.1],
       ],
       C.salt,
-      { seg: 26, wobble: 0.025, rust: 0.85, dust: 0.3, cr: 4.42, ch: 9 },
+      { seg: 20, wobble: 0.025, rust: 0.85, dust: 0.3, cr: 4.42, ch: 9 },
     );
     B.drift(x, z, 8.6, 8.6, { high: 0.6, wide: 2.4 });
     // escalera en espiral pegada a la chapa, a partir de lo alcanzable
@@ -156,15 +168,15 @@ export function buildRefineria(scene, quality) {
       // banda combada entre rodillos, con los extremos redondeados
       const sag = [];
       for (let i = 0; i <= 15; i++) sag.push([x0 + 0.35 + ((w - 0.7) * i) / 15, i % 2 ? 0.86 : 0.93]);
-      for (const dz of [-0.62, 0.62]) B.bent(sag.map(([x, y]) => [x, y - 0.06, z + dz]), 0.14, C.metalL, { seg: 30, radial: 5, rust: 0.5 }); // prettier-ignore
+      for (const dz of [-0.62, 0.62]) B.bent(sag.map(([x, y]) => [x, y - 0.06, z + dz]), 0.14, C.metalL, { seg: 16, radial: 4, rust: 0.5 }); // prettier-ignore
       B.belt(sag, z, 1.2, C.belt);
       for (let i = 0; i <= 10; i++)
-        B.tube([x0 + 0.35 + ((w - 0.7) * i) / 10, 0.78, z - 0.78], [x0 + 0.35 + ((w - 0.7) * i) / 10, 0.78, z + 0.78], 0.17, C.metal, { seg: 8 });
+        B.tube([x0 + 0.35 + ((w - 0.7) * i) / 10, 0.78, z - 0.78], [x0 + 0.35 + ((w - 0.7) * i) / 10, 0.78, z + 0.78], 0.17, C.metal, { seg: 6, fine: true });
       for (let x = x0 + 2; x < x1; x += 4) B.rock(x, 0.86, z, 0.7 + rng() * 0.3, 0.42 + rng() * 0.15, 0.7, rng() < 0.5 ? C.salt : C.saltD, { collide: false });
       // pórticos: patas abiertas y arco
       for (let x = x0 + 5; x < x1; x += 10) {
         for (const s of [-1, 1]) B.collider(x, 0, z + s * 1.1, 0.25, 3.6, 0.25);
-        B.bent([[x, -0.1, z - 1.16], [x, 1.8, z - 1.1], [x, 3.3, z - 0.95], [x, 3.75, z], [x, 3.3, z + 0.95], [x, 1.8, z + 1.1], [x, -0.1, z + 1.16]], 0.13, C.metalD, { seg: 18, radial: 6, rust: 0.6 }); // prettier-ignore
+        B.bent([[x, -0.1, z - 1.16], [x, 1.8, z - 1.1], [x, 3.3, z - 0.95], [x, 3.75, z], [x, 3.3, z + 0.95], [x, 1.8, z + 1.1], [x, -0.1, z + 1.16]], 0.13, C.metalD, { seg: 11, radial: 5, rust: 0.6 }); // prettier-ignore
       }
     }
   }
@@ -196,11 +208,32 @@ export function buildRefineria(scene, quality) {
     wall(cx, cz - d / 2, w, 0, h, true, -1);
     wall(cx, cz + d / 2, w, 0, h, true, 1);
     B.collider(cx, h, cz, w + 1, 0.35, d + 1);
-    B.vault(cx, h - 0.06, cz, w + 1, d + 1, 1.9, C.rustD);
+    B.vault(cx, h - 0.06, cz, w + 1, d + 1, 3.1, C.rustD);
+    // costillas exteriores que abrazan la nave de lado a lado
+    for (const k of [-0.5, -0.17, 0.17, 0.5]) {
+      const x = cx + k * (w + 0.5),
+        D = d / 2 + 0.28;
+      const arch = [[x, 0, cz - D - 0.12], [x, h * 0.55, cz - D]]; // prettier-ignore
+      for (let i = 0; i <= 8; i++) arch.push([x, h + 0.1 + Math.sin((i / 8) * Math.PI) * 3.2, cz - Math.cos((i / 8) * Math.PI) * (D + 0.35)]);
+      arch.push([x, h * 0.55, cz + D], [x, 0, cz + D + 0.12]);
+      B.bent(arch, 0.17, C.metal, { seg: 18, radial: 5, rust: 0.6 });
+    }
+    // esquinas redondas, linterna del techo y chimeneas
+    for (const sx of [-1, 1])
+      for (const sz of [-1, 1]) B.turned(cx + (sx * w) / 2, 0, cz + (sz * d) / 2, [[0.5, 0], [0.4, 0.3], [0.36, 0.5], [0.36, h - 0.3], [0.46, h - 0.2], [0.4, h + 0.1], [0, h + 0.5]], C.metal, { seg: 10, rust: 0.6 }); // prettier-ignore
+    B.vault(cx, h + 2.9, cz, w * 0.55, 2.4, 0.8, C.rust);
+    for (const [dx, hh, r] of [[-0.36, 3.4, 0.42], [-0.28, 2.5, 0.3], [0.38, 4.2, 0.5]]) // prettier-ignore
+      B.turned(cx + dx * w, h + 2.75, cz - d * 0.22, [[r * 1.3, 0], [r, 0.5], [r * 0.9, hh * 0.55], [r * 1.1, hh * 0.57], [r * 0.85, hh * 0.6], [r * 0.8, hh - 0.2], [r * 1.15, hh - 0.1], [r * 1.1, hh], [0, hh - 0.3]], C.metalD, { seg: 10, rust: 0.6 }); // prettier-ignore
+    // tubería de fachada con codos y volante
+    for (const s of [-1, 1]) {
+      const zf = cz + s * (d / 2 + 0.36);
+      B.bent([[cx - w * 0.42, -0.1, zf], [cx - w * 0.42, 2.6, zf], [cx - w * 0.38, 3.2, zf], [cx - w * 0.3, 3.3, zf], [cx + w * 0.25, 3.3, zf], [cx + w * 0.33, 3.4, zf], [cx + w * 0.36, 4, zf], [cx + w * 0.36, h + 0.1, zf]], 0.15, C.metalL, { seg: 16, radial: 6, rust: 0.4 }); // prettier-ignore
+      B.bent([[cx - w * 0.3, -0.1, zf], [cx - w * 0.3, 2.1, zf], [cx - w * 0.26, 2.7, zf], [cx - w * 0.15, 2.8, zf], [cx + w * 0.4, 2.8, zf], [cx + w * 0.45, 2.6, zf], [cx + w * 0.45, -0.1, zf]], 0.1, C.hazard, { seg: 14, radial: 5, rust: 0.5 }); // prettier-ignore
+    }
     // máquinas: prensa y caldera
     const mx = cx - w / 4,
       mz = cz - d / 4;
-    B.slab(mx, 0, mz, 2.4, 1.6, 1.4, C.metal, { bevel: 0.28, rust: 0.5, cell: 0.8 });
+    B.hull(mx, 0, mz, 2.4, 1.6, 1.4, C.metal, { r: 0.5, pitch: 0.4 });
     B.tube([mx - 0.7, 1.5, mz], [mx - 0.7, 2.2, mz], 0.22, C.metalL);
     B.bent([[mx + 0.6, 1.4, mz], [mx + 0.6, 2.4, mz], [mx + 0.6, 3, mz - 0.5], [mx + 0.6, 3.1, mz - d / 4]], 0.14, C.metalL); // prettier-ignore
     const bx = cx + w / 4,
@@ -227,14 +260,26 @@ export function buildRefineria(scene, quality) {
     const hex = [C.cPink, C.cCyan, C.cViolet][i % 3];
     B.rock(x, -0.1, z, 2.1, 0.8, 2.1, C.saltD, { collide: false });
     B.collider(x, 0, z, 1.6, 1.6, 1.6);
-    B.cluster(x, z, 1.2, 3.4, [hex, hex, [C.cPink, C.cCyan, C.cViolet][(i + 1) % 3]], { count: 13, thick: 1.25 });
+    B.cluster(x, z, 1.2, 3.4, [hex, hex, [C.cPink, C.cCyan, C.cViolet][(i + 1) % 3]], { count: 11, thick: 1.3 });
     nests.push(new THREE.Vector3(x, 1, z));
   });
 
   // ---------- Coberturas (posiciones fijadas en layout.json) ----------
   layout.covers.forEach(([kind, x, y, z, w, d], i) => {
-    if (kind === 'contenedor') B.container(x, z, w, 2.5, d, i % 2 ? C.rust : C.teal);
-    else if (kind === 'caja') B.crate(x, y, z, 1.2, i % 3 ? C.metal : C.metalL, { band: C.hazard });
+    if (kind === 'contenedor') {
+      // mitad depósitos horizontales, mitad tolvas nervadas de esquinas redondas
+      if (i % 2) B.tankH(x, z, w, 2.5, d, i % 4 === 1 ? C.rust : C.salt, C.hazard);
+      else {
+        B.hull(x, 0, z, w, 2.5, d, i % 4 ? C.rust : C.teal, {
+          r: 0.6,
+          pitch: 1,
+          rib: 0.09,
+          skirt: true,
+          profile: [[0.16, 0], [0.12, 0.2], [0, 0.4], [0, 1.15], [-0.05, 1.2], [-0.05, 1.32], [0, 1.38], [0.02, 1.95], [0.2, 2.3], [0.5, 2.46]], // prettier-ignore
+        });
+        B.turned(x, 2.42, z, [[0.42, 0], [0.4, 0.1], [0.3, 0.16], [0, 0.18]], C.hazard, { seg: 10 }); // prettier-ignore
+      }
+    } else if (kind === 'caja') B.gear(x, y, z, 1.2, y > 0 ? 3 : (i * 7) % 3, i % 3 ? C.metal : C.teal, i % 2 ? C.hazard : C.rust);
     else B.barrel(x, y, z, 0.32, 0.95, i % 2 ? C.rust : C.hazard);
   });
 
@@ -267,25 +312,28 @@ export function buildRefineria(scene, quality) {
     [2, 45, 1.3],
   ])
     B.puddle(x, z, r);
-  for (let i = 0; i < 14; i++) {
-    const ang = (i / 14) * Math.PI * 2 + rng() * 0.3,
-      rad = A * 1.25 + 14 + rng() * 26;
-    const x = Math.cos(ang) * rad,
-      z = Math.sin(ang) * rad;
-    if (i % 2) B.hoodoo(x, z, 2.5 + rng() * 2.5, 12 + rng() * 12, 0x4a4458, 0x343044);
-    else {
-      // chimeneas lejanas de la refinería
-      const h = 20 + rng() * 12;
-      B.turned(x, 0, z, [[2.6, 0], [1.9, h * 0.25], [1.5, h * 0.6], [1.35, h * 0.95], [1.7, h * 0.96], [1.65, h], [0, h - 0.4]], 0x242230, { seg: 10, dust: 0 }); // prettier-ignore
-    }
-  }
+  // horizonte industrial irregular: cada tramo con otra máquina y otra altura
+  const kinds = [0, 2, 4, 1, 3, 0, 4, 2, 0, 3, 1, 4, 0, 2, 3, 4];
+  kinds.forEach((kind, i) => {
+    const ang = ((i + (rng() - 0.5) * 0.7) / kinds.length) * Math.PI * 2 + 0.2;
+    const rad = A * 1.18 + 14 + rng() * 10;
+    B.skyline(Math.cos(ang) * rad, Math.sin(ang) * rad, kind, 0.75 + rng() * 0.5, i % 2 ? 0x242230 : 0x2e2a3a, C.amber);
+  });
+  // pasarelas altas entre depósitos y naves
+  for (const [x, za, zb, y] of [
+    [-31, -23.2, -2, 7.2],
+    [-31, 10, 21.2, 7.6],
+    [31, -23.2, -4, 7.6],
+    [32, 8, 25.2, 7.2],
+  ])
+    B.gantry(x, za, x, zb, y, C.metalD, C.hazard);
 
   const built = B.finish(scene, {
     glowEmissive: 0x2a1a40,
     chunks: 2,
     wetColor: 0x5a5f86,
     filler: {
-      stones: 440,
+      stones: 280,
       shards: 130,
       grass: 120,
       stoneHex: [C.salt, C.saltD, 0x7c7688],
