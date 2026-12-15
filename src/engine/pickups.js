@@ -54,9 +54,7 @@ export class Pickups {
     const slot = pool.free.pop();
     if (slot === undefined) return; // límite alcanzado: se ignora el botín sobrante
     // «group» se mantiene como referencia de posición (compatibilidad con misiones y pruebas)
-    const group = new THREE.Object3D();
-    group.position.set(pos.x, pos.y, pos.z);
-    this.items.push({ kind, slot, group, life: fixed ? Infinity : life, t: Math.random() * 6, rot: 0 });
+    this.items.push({ kind, slot, group: { position: new THREE.Vector3(pos.x, pos.y, pos.z) }, life: fixed ? Infinity : life, t: Math.random() * 6, rot: 0 });
   }
 
   release(it) {
@@ -75,13 +73,13 @@ export class Pickups {
 
   flush() {
     // solo se dibujan las instancias hasta el último hueco ocupado
-    const top = {};
-    for (const it of this.items) top[it.kind] = Math.max(top[it.kind] ?? -1, it.slot);
     for (const k in this.pools) {
-      const n = (top[k] ?? -1) + 1;
-      this.pools[k].core.count = this.pools[k].ring.count = n;
-      this.pools[k].core.instanceMatrix.needsUpdate = true;
-      this.pools[k].ring.instanceMatrix.needsUpdate = true;
+      const { core, ring } = this.pools[k];
+      let n = 0;
+      for (const it of this.items) if (it.kind === k) n = Math.max(n, it.slot + 1);
+      if (!n && !core.count) continue;
+      core.count = ring.count = n;
+      core.instanceMatrix.needsUpdate = ring.instanceMatrix.needsUpdate = true;
     }
     this.dirty = false;
   }

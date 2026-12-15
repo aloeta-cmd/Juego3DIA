@@ -8,7 +8,10 @@ import { VISTAS } from './escenario/vistas.mjs';
 
 const [a, b, ...flags] = process.argv.slice(2);
 const PORTS = [4301, 4302];
-const servers = [servir(a, PORTS[0]), servir(b, PORTS[1])];
+// three.js gasta Math.random() en el identificador de cada objeto que crea: se le da otro dado para que
+// crear menos objetos no cambie las tiradas de la partida
+const otroDado = js => js.replaceAll('Math.random()*0xffffffff', '__uuid()*0xffffffff');
+const servers = [servir(a, PORTS[0], otroDado), servir(b, PORTS[1], otroDado)];
 const browser = await abrirChrome();
 
 /** Reloj manual y azar con semilla: los fotogramas solo avanzan con __step. */
@@ -18,6 +21,7 @@ function determinista() {
     manual = false,
     queue = [];
   window.__seed = n => (s = n);
+  window.__uuid = Math.random.bind(Math);
   Math.random = () => {
     s = (s + 0x6d2b79f5) | 0;
     let t = Math.imul(s ^ (s >>> 15), 1 | s);

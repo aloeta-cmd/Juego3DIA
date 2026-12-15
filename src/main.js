@@ -9,6 +9,7 @@ import { NavField } from './engine/nav.js';
 import { Enemy, Projectiles, TYPES } from './engine/enemies.js';
 import { Pickups } from './engine/pickups.js';
 import { Grapple } from './engine/grapple.js';
+import { release, flushTrash } from './engine/dispose.js';
 import { STORY, CREDITS, drawArt } from './engine/story.js';
 import { sanitizeLevel, overlapping, findFree } from './engine/levelcheck.js';
 import { Achievements, renderAchievements, ACHIEVEMENTS } from './engine/achievements.js';
@@ -193,6 +194,13 @@ const heroRings = hero.children.slice(1);
 // ---------- Misiones ----------
 // Metadatos en src/content/missions.json; código cargado bajo demanda (src/missions/index.js).
 
+const targets = [];
+/** Retira a todos los enemigos y devuelve sus modelos a la reserva. */
+function clearEnemies() {
+  for (const e of game.enemies) e.remove();
+  game.enemies.length = 0;
+}
+
 const game = {
   state: 'menu', // menu | playing | paused | dead | won
   touchMode: null,
@@ -214,12 +222,14 @@ const game = {
   enemies: [],
   difficulty: 1,
   stats: null,
+  /** Todo lo que puede recibir un disparo (el array se reutiliza de una llamada a otra). */
   get targets() {
-    let t = this.enemies;
+    targets.length = 0;
+    for (const e of this.enemies) targets.push(e);
     const b = this.mission.boss;
-    if (b && b.active) t = t.concat(b.parts);
-    const extra = this.mission.targets?.();
-    return extra && extra.length ? t.concat(extra) : t;
+    if (b?.active) for (const p of b.parts) targets.push(p);
+    for (const t of this.mission.targets?.() ?? []) targets.push(t);
+    return targets;
   },
   score(n) {
     this.stats.score += n;
@@ -292,7 +302,6 @@ function applyAtmosphere(a) {
   sun.color.set(a.sun[0]);
   sun.intensity = a.sun[1];
   renderer.toneMappingExposure = a.exposure ?? 1.05;
-  scene.environment?.dispose?.();
   scene.environment = makeEnvironment(renderer, sky.material);
   scene.environmentIntensity = a.envIntensity ?? 0.55;
   dust?.configure(a.dust);
@@ -387,18 +396,8 @@ async function loadMission(id, { screen = false } = {}) {
   }
   // limpiar la misión anterior
   game.mission?.dispose?.();
-  for (const e of game.enemies) scene.remove(e.group);
-  game.enemies = [];
-  if (game.level) {
-    for (const o of game.level.objects) {
-      scene.remove(o);
-      o.traverse?.(c => {
-        c.geometry?.dispose?.();
-        c.material?.map?.dispose?.();
-        c.material?.normalMap?.dispose?.();
-      });
-    }
-  }
+  clearEnemies();
+  if (game.level) release(...game.level.objects);
   const level = mod.build(scene, quality);
   sanitizeLevel(level);
   level.objects.push(addGlows(scene, level.lamps, level.lampColor ?? 0xffb060, 1.8));
@@ -677,7 +676,8 @@ async function goFullscreen() {
 // Asistencia de apuntado táctil: frena y atrae suavemente la mira hacia un enemigo cercano al centro.
 const _fwd = new THREE.Vector3(),
   _to = new THREE.Vector3(),
-  _c = new THREE.Vector3();
+  _c = new THREE.Vector3(),
+  _best = new THREE.Vector3();
 function aimAssist(dt) {
   camera.getWorldDirection(_fwd);
   let best = null,
@@ -695,7 +695,7 @@ function aimAssist(dt) {
     if (ang > cone) continue;
     if (ang < bestScore) {
       bestScore = ang;
-      best = _c.clone();
+      best = _best.copy(_c);
     }
   }
   if (!best) return;
@@ -770,8 +770,7 @@ async function newGame(missionId = game.missionId) {
   game.diff = DIFFICULTIES[game.diffId];
   player.dmgTakenMul = game.diff.dmg;
   player.regenCap = game.diff.regen;
-  for (const e of game.enemies) scene.remove(e.group);
-  game.enemies = [];
+  clearEnemies();
   projectiles.clear();
   pickups.clear();
   effects.clearDecals();
@@ -1272,7 +1271,7 @@ function frame(time) {
       game.nav.compute(navTargets);
     }
     for (const e of game.enemies) e.update(dt);
-    game.enemies = game.enemies.filter(e => !e.removed);
+    for (let i = game.enemies.length - 1; i >= 0; i--) if (game.enemies[i].removed) game.enemies.splice(i, 1);
     projectiles.update(dt, game);
     pickups.update(dt, game);
     game.mission.update(dt, input);
@@ -1303,6 +1302,7 @@ function frame(time) {
   post.setHurt(game.state === 'playing' && player.alive ? Math.max(0, (35 - player.health) / 35) : game.state === 'dead' ? 0.8 : 0);
   renderer.info.reset();
   post.render();
+  flushTrash();
   perfStats.calls = renderer.info.render.calls;
   perfStats.triangles = renderer.info.render.triangles;
 }
@@ -1366,15 +1366,12 @@ function ambience(dt, time) {
     const a = T * 0.045 + 0.6;
     const r = 30 + Math.sin(T * 0.07) * 4;
     camera.position.set(Math.sin(a) * r, 9 + Math.sin(T * 0.11) * 2.5, Math.cos(a) * r);
-    const look = new THREE.Vector3(Math.sin(a + 1.9) * 9, 7.5, Math.cos(a + 1.9) * 9);
-    camera.lookAt(look);
+    camera.lookAt(Math.sin(a + 1.9) * 9, 7.5, Math.cos(a + 1.9) * 9);
     // el cristal flota siempre en el tercio derecho del encuadre
     camera.updateMatrixWorld();
-    const fwd = new THREE.Vector3(),
-      right = new THREE.Vector3();
-    camera.getWorldDirection(fwd);
-    right.crossVectors(fwd, camera.up).normalize();
-    hero.position.copy(camera.position).addScaledVector(fwd, 16).addScaledVector(right, 5.5);
+    camera.getWorldDirection(_fwd);
+    _to.crossVectors(_fwd, camera.up).normalize();
+    hero.position.copy(camera.position).addScaledVector(_fwd, 16).addScaledVector(_to, 5.5);
     hero.position.y += 0.6 + Math.sin(T * 0.8) * 0.35;
     hero.rotation.y = T * 0.4;
     heroRings.forEach((g, i) => {

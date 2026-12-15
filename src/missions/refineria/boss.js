@@ -3,7 +3,8 @@
 // Ataques: pisotón con onda de choque (saltar para esquivarla) y lanzamiento de rocas.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { Part } from '../../engine/bossPart.js';
+import { BossBase, Part, shockRing } from '../../engine/bossPart.js';
+import { crystalMat } from '../../engine/materials.js';
 import { moveBody, lineOfSight } from '../../engine/physics.js';
 
 const _v = new THREE.Vector3();
@@ -25,18 +26,14 @@ function block(w, h, d, x, y, z, hex) {
   return g;
 }
 
-export class Colossus {
+export class Colossus extends BossBase {
   constructor(game, pos, level = 1) {
-    this.game = game;
+    super(game);
     this.name = 'COLOSO DE SAL';
-    this.group = new THREE.Group();
     this.group.position.copy(pos);
     this.pos = this.group.position;
     this.vel = new THREE.Vector3();
     this.yaw = 0;
-    this.active = false;
-    this.dead = false;
-    this.t = 0;
     this.rise = 0;
     this.act = null;
     this.actT = 0;
@@ -73,7 +70,7 @@ export class Colossus {
     }
 
     // núcleo del pecho y ampollas
-    const coreMat = new THREE.MeshStandardMaterial({ color: 0xffd0e0, emissive: 0xff3f7f, emissiveIntensity: 1, flatShading: true });
+    const coreMat = crystalMat(0xffd0e0, 0xff3f7f);
     this.coreMat = coreMat;
     const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), coreMat);
     core.position.set(0, 0.2, -1.05);
@@ -81,13 +78,12 @@ export class Colossus {
     const hp = (1 + 0.1 * (level - 1)) * (game.diff?.hp ?? 1);
     this.core = new Part(this, core, 1.15, Math.round(1100 * hp), 0xffc0d8);
     this.core.isCore = true;
-    this.shields = [];
     for (const [x, y, z] of [
       [-1.5, 1.4, 0.2],
       [1.5, 1.4, 0.2],
       [0, 2.2, 0.7],
     ]) {
-      const m2 = new THREE.MeshStandardMaterial({ color: 0xd8f0ff, emissive: 0x60a0ff, emissiveIntensity: 1, flatShading: true });
+      const m2 = crystalMat(0xd8f0ff, 0x60a0ff);
       const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), m2);
       m.scale.y = 1.5;
       m.position.set(x, y, z);
@@ -99,29 +95,9 @@ export class Colossus {
     this.parts = [this.core, ...this.shields];
 
     // onda de choque
-    this.ring = new THREE.Mesh(
-      new THREE.RingGeometry(0.85, 1, 48).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({
-        color: 0xffe0f0,
-        transparent: true,
-        opacity: 0.8,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-      }),
-    );
-    this.ring.visible = false;
+    this.ring = shockRing(0xffe0f0);
+    this.nodes.push(this.ring);
     this.ringR = 0;
-  }
-
-  get shieldsUp() {
-    return this.shields.some(s => s.alive);
-  }
-  get shieldsLeft() {
-    return this.shields.filter(s => s.alive).length;
-  }
-  get hpFrac() {
-    return Math.max(0, this.core.hp / this.core.maxHp);
   }
 
   activate() {
@@ -149,7 +125,7 @@ export class Colossus {
       for (let i = 0; i < 4; i++) g.effects.burst(_v.set(this.pos.x, 1 + i * 1.5, this.pos.z), new THREE.Vector3(0, 1, 0), 30, 0xd8d0d8, 7, 1.6, 2.4);
       g.effects.explosion?.(at, 8);
       g.sound.explosion?.(1);
-      g.scene.remove(this.group, this.ring);
+      this.dispose();
       g.onBossKilled?.();
       for (let i = 0; i < 3; i++) g.pickups.spawn(i ? 'ammo' : 'health', _v.set(this.pos.x + (i - 1) * 1.5, 0, this.pos.z));
     } else {
@@ -182,10 +158,10 @@ export class Colossus {
       return;
     }
     for (const s of this.shields) {
-      s.flash = Math.max(0, s.flash - dt * 6);
+      s.fade(dt);
       s.mat.emissiveIntensity = 1 + s.flash * 3 + Math.sin(this.t * 4) * 0.3;
     }
-    this.core.flash = Math.max(0, this.core.flash - dt * 6);
+    this.core.fade(dt);
     this.coreMat.emissiveIntensity = (this.shieldsUp ? 0.6 : 2.2) + this.core.flash * 3 + Math.sin(this.t * 5) * 0.4;
     this.mat.emissive.multiplyScalar(Math.exp(-dt * 2));
 
@@ -197,10 +173,9 @@ export class Colossus {
     if (!P.alive) return;
 
     const face = Math.atan2(-dx, -dz);
-    let dyaw = Math.atan2(Math.sin(face - this.yaw), Math.cos(face - this.yaw));
+    const dyaw = Math.atan2(Math.sin(face - this.yaw), Math.cos(face - this.yaw));
     this.stompCd -= dt;
     this.throwCd -= dt;
-    const arms = this.act ? 1 : 0;
 
     if (this.act === 'stomp') {
       this.actT -= dt;
@@ -261,7 +236,6 @@ export class Colossus {
       }
     }
     this.group.rotation.y = this.yaw;
-    void arms;
   }
 
   throwRock() {

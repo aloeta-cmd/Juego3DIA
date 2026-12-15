@@ -3,33 +3,29 @@
 // Ataques: rayo giratorio a ras de suelo (saltar) o a media altura (agacharse)
 // y bombardeo de salmuera con avisos en el suelo.
 import * as THREE from 'three';
-import { Part } from '../../engine/bossPart.js';
+import { BossBase, Part } from '../../engine/bossPart.js';
+import { crystalMat, glowMat } from '../../engine/materials.js';
 
 const _v = new THREE.Vector3();
 
-export class Geode {
+export class Geode extends BossBase {
   constructor(game, pools, level = 1) {
-    this.game = game;
+    super(game);
     this.name = 'LA GEODA MADRE';
     this.pools = pools;
     this.poolIdx = 0;
-    this.group = new THREE.Group();
     this.pos = this.group.position;
-    this.active = false;
-    this.dead = false;
-    this.t = 0;
     this.state = 'hidden';
     this.stateT = 1.5;
     this.open = false;
 
     // cáscara de roca (dos mitades que se abren) y núcleo-ojo de cristal
     const rock = new THREE.MeshStandardMaterial({ color: 0x4a4e5a, roughness: 0.9, flatShading: true });
-    const lining = new THREE.MeshStandardMaterial({ color: 0xc8a8ff, emissive: 0x6040c0, emissiveIntensity: 0.8, roughness: 0.2, flatShading: true });
+    const lining = crystalMat(0xc8a8ff, 0x6040c0, 0.8, { roughness: 0.2, side: THREE.BackSide });
     const half = () => {
       const g = new THREE.Group();
       const shell = new THREE.Mesh(new THREE.SphereGeometry(3.2, 9, 6, 0, Math.PI), rock);
       const inner = new THREE.Mesh(new THREE.SphereGeometry(3.0, 9, 6, 0, Math.PI), lining);
-      inner.material.side = THREE.BackSide;
       shell.castShadow = true;
       g.add(shell, inner);
       // cristales del interior
@@ -53,21 +49,17 @@ export class Geode {
     this.shellPivot.position.y = 2.2;
     this.group.add(this.shellPivot);
 
-    this.eyeMat = new THREE.MeshStandardMaterial({ color: 0xffe0f8, emissive: 0xff40c0, emissiveIntensity: 1.5, flatShading: true });
+    this.eyeMat = crystalMat(0xffe0f8, 0xff40c0, 1.5);
     const eye = new THREE.Mesh(new THREE.IcosahedronGeometry(1.2, 1), this.eyeMat);
     eye.position.y = 2.2;
     this.group.add(eye);
     const hp = (1 + 0.1 * (level - 1)) * (game.diff?.hp ?? 1);
     this.core = new Part(this, eye, 1.4, Math.round(1500 * hp), 0xffc0f0);
     this.core.isCore = true;
-    this.shields = [];
     this.parts = [this.core];
 
     // rayo giratorio
-    this.beam = new THREE.Mesh(
-      new THREE.BoxGeometry(1, 0.22, 0.22).translate(0.5, 0, 0),
-      new THREE.MeshBasicMaterial({ color: 0xff70d0, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false }),
-    );
+    this.beam = new THREE.Mesh(new THREE.BoxGeometry(1, 0.22, 0.22).translate(0.5, 0, 0), glowMat(0xff70d0, 0.25));
     this.beam.visible = false;
     this.group.add(this.beam);
     // avisos del bombardeo
@@ -83,28 +75,17 @@ export class Geode {
       game.scene.add(m);
       this.marks.push(m);
     }
+    this.nodes.push(...this.marks);
   }
 
   get shieldsUp() {
     return !this.open;
   } // cerrada = inmune
-  get shieldsLeft() {
-    return 0;
-  }
-  get hpFrac() {
-    return Math.max(0, this.core.hp / this.core.maxHp);
-  }
-
   activate() {
     this.active = true;
     this.game.scene.add(this.group);
     this.moveToPool(0);
     this.group.position.y = -6;
-  }
-
-  dispose() {
-    this.game.scene.remove(this.group);
-    for (const m of this.marks) this.game.scene.remove(m);
   }
 
   moveToPool(i) {
@@ -142,7 +123,7 @@ export class Geode {
     const g = this.game;
     this.t += dt;
     this.stateT -= dt;
-    this.core.flash = Math.max(0, this.core.flash - dt * 6);
+    this.core.fade(dt);
     this.eyeMat.emissiveIntensity = (this.open ? 2.5 : 0.6) + this.core.flash * 3 + Math.sin(this.t * 6) * 0.3;
     this.group.rotation.y += dt * 0.25;
     const k = this.phaseMul();
@@ -186,7 +167,7 @@ export class Geode {
           this.stateT = 3 / k;
           for (let i = 0; i < 2; i++) {
             const a = Math.random() * Math.PI * 2;
-            g.spawnEnemy(Math.random() < 0.6 ? 'esquirla' : 'espejismo', _v.set(this.pos.x + Math.cos(a) * 7, 0, this.pos.z + Math.sin(a) * 7).clone(), {
+            g.spawnEnemy(Math.random() < 0.6 ? 'esquirla' : 'espejismo', _v.set(this.pos.x + Math.cos(a) * 7, 0, this.pos.z + Math.sin(a) * 7), {
               hunt: true,
             });
           }

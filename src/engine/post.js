@@ -55,8 +55,9 @@ export class Post {
   setMode(mode) {
     if (mode === this.mode && (mode === 'baja' || this.composer)) return;
     this.mode = mode;
+    for (const pass of this.composer?.passes ?? []) pass.dispose();
     this.composer?.dispose();
-    this.composer = null;
+    this.composer = this.grade = this.bloom = null;
     if (mode === 'baja') return;
     const token = (this.token = (this.token || 0) + 1);
     loadPasses().then(P => {
@@ -68,6 +69,10 @@ export class Post {
     // MSAA en el render target (el antialias del lienzo no se aplica al postprocesado)
     const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: this.msaa });
     const c = new EffectComposer(this.renderer, rt);
+    // La escena se pinta siempre en el segundo búfer (hay dos intercambios por fotograma):
+    // el primero solo recibe pasadas a pantalla completa y no necesita MSAA ni profundidad.
+    c.renderTarget1.samples = 0;
+    c.renderTarget1.depthBuffer = false;
     c.addPass(new RenderPass(this.scene, this.camera));
     if (mode === 'alta') {
       this.bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.5, 0.45, 0.9);

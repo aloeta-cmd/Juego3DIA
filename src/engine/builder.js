@@ -629,6 +629,9 @@ export function createBuilder(seed, { quality = null, salt = 0xefe7e1, saltAmoun
       }
       // --- rocas instanciadas: malla detallada de cerca y simple de lejos ---
       const rockMat = new THREE.MeshStandardMaterial({ roughness, metalness, flatShading: true, vertexColors: true });
+      // material de sombra propio: compartir el de las mallas sueltas obliga a three.js a
+      // cambiar de programa en cada una y en cada fotograma
+      const rockShadow = new THREE.MeshDepthMaterial();
       const near = low ? 0 : mid ? 14 : 22;
       rocks.forEach((list, v) => {
         const q = new THREE.Quaternion(),
@@ -645,6 +648,7 @@ export function createBuilder(seed, { quality = null, salt = 0xefe7e1, saltAmoun
         for (const m of [tall && lod.add(geo(2), rockMat, items, { max: near }), lod.add(geo(1), rockMat, items, { min: tall ? near : 0, max: 1e9 })]) {
           if (!m) continue;
           m.castShadow = true;
+          m.customDepthMaterial = rockShadow;
           casters.push(m);
         }
       });

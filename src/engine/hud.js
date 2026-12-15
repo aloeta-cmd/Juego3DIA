@@ -57,6 +57,13 @@ export class Hud {
     else if (prop === 'width') el.style.width = value;
   }
 
+  /** ¿Cambió este valor desde la última vez? Evita rehacer textos iguales en cada fotograma. */
+  changed(key, value) {
+    if (this.cache[key] === value) return false;
+    this.cache[key] = value;
+    return true;
+  }
+
   /** Número de daño flotante; los impactos casi simultáneos al mismo blanco se suman (escopeta). */
   damageNumber(target, point, amount, crit) {
     if (!this.showDamage || !point) return;
@@ -175,8 +182,7 @@ export class Hud {
     this.set('mag', el.mag, 'text', weapon.reloading ? '··' : String(weapon.ammo));
     this.set('res', el.res, 'text', String(weapon.reserve));
     this.set('wname', this.wName, 'text', weapon.cur.name);
-    const slots = weapon.owned.map(id => (id === weapon.cur.id ? `[${WKEYS[id]}]` : WKEYS[id])).join(' ');
-    this.set('wslots', this.wSlots, 'text', slots);
+    if (this.changed('wrev', weapon.rev)) this.wSlots.textContent = weapon.owned.map(id => (id === weapon.cur.id ? `[${WKEYS[id]}]` : WKEYS[id])).join(' ');
     const low = weapon.ammo <= Math.max(1, Math.floor(weapon.magSize * 0.25));
     el.ammo.classList.toggle('low', low);
     el.reload.classList.toggle('hidden', weapon.reloading || !low || weapon.reserve === 0);
@@ -199,12 +205,13 @@ export class Hud {
     el.health.classList.toggle('low', hp <= 30);
     el.vignette.classList.toggle('low', hp <= 30 && player.alive);
     this.vig = Math.max(0, this.vig - dt * 1.2);
-    el.vignette.style.opacity = hp <= 30 && player.alive ? '' : this.vig.toFixed(2);
+    const vig = hp <= 30 && player.alive ? -1 : Math.round(this.vig * 100) / 100;
+    if (this.changed('vig', vig)) el.vignette.style.opacity = vig < 0 ? '' : vig;
     // puntuación y tiempo
-    this.set('score', el.score, 'text', stats.score.toLocaleString('es'));
-    this.set('shards', this.shardsEl || (this.shardsEl = document.getElementById('shards')), 'text', `◆ ${stats.shards}`);
+    if (this.changed('score', stats.score)) el.score.textContent = stats.score.toLocaleString('es');
+    if (this.changed('shards', stats.shards)) (this.shardsEl ??= $('shards')).textContent = `◆ ${stats.shards}`;
     const s = Math.floor(stats.time);
-    this.set('time', el.timer, 'text', `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
+    if (this.changed('time', s)) el.timer.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     // objetivo
     const o = mission.objectiveText();
     this.set('ot', el.objTitle, 'text', o.title);
@@ -296,12 +303,16 @@ export class Hud {
       }
       d.style.left = `${((x + 1) / 2) * w}px`;
       d.style.top = `${((1 - y) / 2) * h}px`;
-      d.className = `marker ${m.kind}${edge ? ' edge' : ''}`;
+      if (d._kind !== m.kind || d._edge !== edge) {
+        d._kind = m.kind;
+        d._edge = edge;
+        d.className = `marker ${m.kind}${edge ? ' edge' : ''}`;
+      }
       const dist = Math.round(m.pos.distanceTo(game.player.pos));
-      const txt = `${m.label} · ${dist} m`;
-      if (d._txt !== txt) {
-        d._txt = txt;
-        d.lastChild.textContent = tr(txt);
+      if (d._label !== m.label || d._dist !== dist) {
+        d._label = m.label;
+        d._dist = dist;
+        d.lastChild.textContent = tr(`${m.label} · ${dist} m`);
       }
     });
   }

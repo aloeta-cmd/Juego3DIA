@@ -29,7 +29,11 @@ const _o = new THREE.Vector3();
 const _d = new THREE.Vector3();
 const _muzzle = new THREE.Vector3();
 const _v = new THREE.Vector3();
+const _end = new THREE.Vector3();
+const _n = new THREE.Vector3();
+const _c = new THREE.Vector3();
 const _hit = {};
+const _tr = { dist: 0, target: null, wall: false, normal: new THREE.Vector3() };
 
 export class Weapon {
   constructor(camera, scene) {
@@ -70,6 +74,7 @@ export class Weapon {
     this.chargeMat = new THREE.MeshStandardMaterial({ color: 0xc8f4ff, emissive: 0x40c8ff, emissiveIntensity: 2.2, flatShading: true });
     this.glowMat = new THREE.MeshBasicMaterial({ color: 0x7fdcff, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false });
     this.charges = [];
+    this.spare = []; // cargas ya estalladas, para reutilizarlas
 
     this.sway = new THREE.Vector2();
     this.kick = 0;
@@ -83,8 +88,7 @@ export class Weapon {
     this.defs = WEAPONS.map(w => applyMods(w, mods[w.id] || {}, reloadMul));
     this.state = {};
     for (const w of this.defs) this.state[w.id] = { ammo: w.mag, reserve: w.reserve, owned: w.id !== 'launcher' };
-    for (const c of this.charges || []) this.scene.remove(c.mesh);
-    this.charges.length = 0;
+    while (this.charges.length) this.stow(this.charges.length - 1);
     this.cooldown = 0;
     this.reloadT = 0;
     this.bloom = 0;
@@ -136,6 +140,13 @@ export class Weapon {
     this.equip(id);
   }
 
+  /** Retira una carga en vuelo y la guarda para el próximo disparo. */
+  stow(i) {
+    const [c] = this.charges.splice(i, 1);
+    c.mesh.visible = false;
+    this.spare.push(c);
+  }
+
   equip(id, instant = false) {
     if (!this.state[id]?.owned) return false;
     if (this.cur && this.cur.id === id && !instant) return false;
@@ -143,6 +154,7 @@ export class Weapon {
     this.cur = this.defs.find(w => w.id === id);
     for (const k in this.models) this.models[k].visible = k === id;
     this.model = this.models[id];
+    this.rev = (this.rev || 0) + 1; // el HUD lo usa para saber cuándo repintar las ranuras
     this.mag = this.model.getObjectByName('mag');
     this.muzzle = this.model.getObjectByName('muzzle');
     this.muzzle.add(this.flash, this.light);
@@ -231,12 +243,19 @@ export class Weapon {
 
     if (w.projectile) {
       this.camera.getWorldDirection(_d);
-      const mesh = new THREE.Mesh(this.chargeGeo, this.chargeMat);
-      mesh.add(new THREE.Mesh(this.chargeGlowGeo, this.glowMat));
-      mesh.position.copy(_o).addScaledVector(_d, 0.6);
-      mesh.position.y -= 0.12;
-      this.scene.add(mesh);
-      this.charges.push({ mesh, vel: _d.clone().multiplyScalar(w.projectile.speed).addScaledVector(player.vel, 0.3), life: 5 });
+      let c = this.spare.pop();
+      if (!c) {
+        c = { mesh: new THREE.Mesh(this.chargeGeo, this.chargeMat), vel: new THREE.Vector3(), life: 0 };
+        c.mesh.add(new THREE.Mesh(this.chargeGlowGeo, this.glowMat));
+        this.scene.add(c.mesh);
+      }
+      c.mesh.visible = true;
+      c.mesh.rotation.set(0, 0, 0);
+      c.mesh.position.copy(_o).addScaledVector(_d, 0.6);
+      c.mesh.position.y -= 0.12;
+      c.vel.copy(_d).multiplyScalar(w.projectile.speed).addScaledVector(player.vel, 0.3);
+      c.life = 5;
+      this.charges.push(c);
     } else {
       const moving = Math.min(1, player.speed / 6);
       const spread = (w.spread + moving * w.moveSpread + (player.onGround ? 0 : 0.03) + this.bloom) * (player.crouching ? 0.6 : 1);
@@ -252,7 +271,7 @@ export class Weapon {
         _d.z += (Math.random() - 0.5) * 2 * spread;
         _d.normalize();
         const r = this.trace(game, _o, _d, w.range);
-        const end = _o.clone().addScaledVector(_d, r.dist);
+        const end = _end.copy(_o).addScaledVector(_d, r.dist);
         if (p < 3 || Math.random() < 0.3) effects.tracer(_muzzle, end);
         if (r.target) {
           // caída de daño con la distancia (escopeta)
@@ -263,7 +282,7 @@ export class Weapon {
           anyKill = anyKill || killed;
           crit = crit || r.target.lastCrit;
           hitTarget = r.target;
-          effects.burst(end, _d.clone().negate(), w.pellets > 1 ? 2 : killed ? 4 : 6, r.target.shardColor ?? 0xbfe8ff, 4, 0.5, 0.8);
+          effects.burst(end, _n.copy(_d).negate(), w.pellets > 1 ? 2 : killed ? 4 : 6, r.target.shardColor ?? 0xbfe8ff, 4, 0.5, 0.8);
         } else if (r.wall) {
           effects.decal(end, r.normal);
           if (w.pellets === 1 || p % 3 === 0)
@@ -271,18 +290,10 @@ export class Weapon {
         }
       }
       // casquillo eyectado hacia la derecha
-      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion);
-      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion);
-      const cpos = _muzzle.clone().addScaledVector(_d.copy(_muzzle).sub(_o).normalize(), -0.35);
-      effects.burst(
-        cpos,
-        right.multiplyScalar(0.8).addScaledVector(up, 0.6).normalize(),
-        1,
-        w.pellets > 1 ? 0xff8fb8 : 0xffb050,
-        2.6,
-        0.9,
-        w.pellets > 1 ? 0.9 : 0.55,
-      );
+      const side = _n.set(1, 0, 0).applyQuaternion(this.camera.quaternion).multiplyScalar(0.8);
+      side.addScaledVector(_c.set(0, 1, 0).applyQuaternion(this.camera.quaternion), 0.6).normalize();
+      const cpos = _end.copy(_muzzle).addScaledVector(_d.copy(_muzzle).sub(_o).normalize(), -0.35);
+      effects.burst(cpos, side, 1, w.pellets > 1 ? 0xff8fb8 : 0xffb050, 2.6, 0.9, w.pellets > 1 ? 0.9 : 0.55);
       if (anyHit) {
         if (game.stats) game.stats.hits++;
         sound.impact(true);
@@ -299,7 +310,7 @@ export class Weapon {
     this.flash.scale.set(s, s, s);
   }
 
-  /** Rayo contra el mundo y los blancos. */
+  /** Rayo contra el mundo y los blancos. Devuelve siempre el mismo objeto: se lee enseguida. */
   trace(game, o, d, range) {
     let best = range,
       target = null;
@@ -313,7 +324,11 @@ export class Weapon {
         target = t;
       }
     }
-    return { dist: best, target, wall: !target && !!wh, normal: wh ? wh.normal.clone() : null };
+    _tr.dist = best;
+    _tr.target = target;
+    _tr.wall = !target && !!wh;
+    if (wh) _tr.normal.copy(wh.normal);
+    return _tr;
   }
 
   updateCharges(dt, game) {
@@ -341,8 +356,7 @@ export class Weapon {
         pos.addScaledVector(_d, hitDist ?? 0);
         if (wallHit) pos.addScaledVector(wh.normal, 0.2);
         this.explode(pos.clone(), game);
-        this.scene.remove(c.mesh);
-        this.charges.splice(i, 1);
+        this.stow(i);
       } else pos.addScaledVector(c.vel, dt);
     }
   }
@@ -358,12 +372,12 @@ export class Weapon {
       kills = 0;
     for (const t of [...game.targets]) {
       if (!t.alive) continue;
-      const c = t.mesh ? t.mesh.getWorldPosition(new THREE.Vector3()) : t.center.clone();
+      const c = t.mesh ? t.mesh.getWorldPosition(_c) : _c.copy(t.center);
       const rr = t.radius || t.cfg?.radius || 0.5;
       const dist = c.distanceTo(at);
       if (dist > pr.radius + rr) continue;
       const k = THREE.MathUtils.clamp(1 - dist / (pr.radius + 1), 0.3, 1);
-      const dir = c.clone().sub(at).normalize();
+      const dir = _n.copy(c).sub(at).normalize();
       if (t.damage(pr.damage * k, c, dir, true)) kills++;
       hits++;
     }

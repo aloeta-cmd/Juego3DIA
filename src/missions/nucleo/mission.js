@@ -5,24 +5,20 @@
 import * as THREE from 'three';
 import { lathe } from '../../engine/organic.js';
 import { Sovereign } from './boss.js';
-import { lineOfSight } from '../../engine/physics.js';
-import { jitterSpawn } from '../../engine/levelcheck.js';
+import { MissionBase, count } from '../../engine/mission.js';
+import { Breakable } from '../../engine/bossPart.js';
+import { release } from '../../engine/dispose.js';
+import { crystalMat, glowMat, rodGeometry } from '../../engine/materials.js';
 import { DIRECTORS } from '../../content/index.js';
 
 const ESCAPE_TIME = 45;
-const PHASES = DIRECTORS.nucleo; // tabla de aparición en src/content/directors.json
 const _v = new THREE.Vector3();
 
-class Seal {
+class Seal extends Breakable {
   constructor(mission, pos) {
-    this.mission = mission;
-    this.pos = pos.clone();
-    this.hp = this.maxHp = 260 * (mission.game.diff?.hp ?? 1);
-    this.alive = true;
-    this.radius = 1.4;
-    this.shardColor = 0x7fe8ff;
-    this.flash = 0;
-    this.mat = new THREE.MeshStandardMaterial({ color: 0xc8f4ff, emissive: 0x40c8ff, emissiveIntensity: 1, flatShading: true, roughness: 0.15 });
+    super(new THREE.Vector3(pos.x, 2.6, pos.z), 1.4, 260 * (mission.game.diff?.hp ?? 1), 0x7fe8ff, s => mission.onSealBroken(s));
+    this.pos = pos;
+    this.mat = crystalMat(0xc8f4ff, 0x40c8ff, 1, { roughness: 0.15 });
     this.group = new THREE.Group();
     this.group.position.copy(pos);
     this.mesh = new THREE.Mesh(new THREE.OctahedronGeometry(1.1, 0), this.mat);
@@ -30,28 +26,12 @@ class Seal {
     this.mesh.position.y = 2.6;
     this.mesh.castShadow = true;
     const base = new THREE.Mesh(
-      lathe(
-        [
-          [1.95, -0.4],
-          [1.75, -0.22],
-          [1.5, -0.16],
-          [1.4, 0.14],
-          [1.05, 0.24],
-          [0.9, 0.4],
-          [0, 0.4],
-        ],
-        9,
-        0.12,
-        3,
-      ),
+      lathe([[1.95, -0.4], [1.75, -0.22], [1.5, -0.16], [1.4, 0.14], [1.05, 0.24], [0.9, 0.4], [0, 0.4]], 9, 0.12, 3), // prettier-ignore
       new THREE.MeshStandardMaterial({ color: 0x48305a, flatShading: true }),
     );
     base.position.y = 0.4;
     // haz hacia la Soberana
-    this.link = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.06, 0.06, 1, 5, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }),
-    );
+    this.link = new THREE.Mesh(rodGeometry(0.06), glowMat(0x9fe8ff, 0.5));
     this.link.position.y = 2.6;
     this.group.add(this.mesh, base, this.link);
     this.group.updateMatrixWorld(true);
@@ -59,55 +39,18 @@ class Seal {
     this.link.scale.set(1, 1, Math.hypot(pos.x, pos.z, 6.4));
     mission.game.scene.add(this.group);
   }
-  hitTest(o, d, maxDist) {
-    if (!this.alive) return null;
-    _v.set(this.pos.x, 2.6, this.pos.z).sub(o);
-    const b = _v.dot(d),
-      c = _v.lengthSq() - this.radius * this.radius,
-      disc = b * b - c;
-    if (disc < 0) return null;
-    const t = b - Math.sqrt(disc);
-    return t >= 0 && t <= maxDist ? t : null;
-  }
-  damage(amount) {
-    if (!this.alive) return false;
-    this.hp -= amount;
-    this.flash = 1;
-    if (this.hp <= 0) {
-      this.alive = false;
-      this.mission.onSealBroken(this);
-      return true;
-    }
-    return false;
-  }
   update(dt) {
     if (!this.alive) return;
-    this.flash = Math.max(0, this.flash - dt * 6);
+    this.fade(dt);
     this.mat.emissiveIntensity = 1 + Math.sin(performance.now() * 0.005) * 0.3 + this.flash * 3;
     this.mesh.rotation.y += dt;
   }
 }
 
-export class CoreMission {
+export class CoreMission extends MissionBase {
   constructor(game) {
-    this.game = game;
-    this.L = game.level;
-    this.objects = [];
-    this.beam = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.5, 0.9, 30, 12, 1, true).translate(0, 15, 0),
-      new THREE.MeshBasicMaterial({
-        color: 0x7fe0c0,
-        transparent: true,
-        opacity: 0.25,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        fog: false,
-      }),
-    );
-    this.beam.visible = false;
-    game.scene.add(this.beam);
-    this.objects.push(this.beam);
+    super(game, DIRECTORS.nucleo);
+    this.makeBeam(0x7fe0c0, 30);
     this.seals = [];
   }
 
@@ -118,7 +61,7 @@ export class CoreMission {
     return 'El Corazón Primordial se apaga. La salina vuelve a ser solo sal.';
   }
   get sealsBroken() {
-    return this.seals.filter(s => !s.alive).length;
+    return count(this.seals, 'alive', false);
   }
   enemyLevel() {
     return { seals: 4 + this.sealsBroken * 0.3, boss: 5, escape: 5 }[this.phase] ?? 5;
@@ -130,21 +73,23 @@ export class CoreMission {
     return { seals: 0.8, boss: 1, escape: 1, done: 0.3 }[this.phase] ?? 0.4;
   }
   targets() {
-    return this.phase === 'seals' ? this.seals.filter(s => s.alive) : null;
+    return this.phase === 'seals' ? this.seals : null;
   }
 
   dispose() {
-    for (const o of this.objects) this.game.scene.remove(o);
-    for (const s of this.seals) this.game.scene.remove(s.group);
-    this.boss?.dispose();
+    super.dispose();
+    this.clearSeals();
+  }
+  clearSeals() {
+    release(...this.seals.map(s => s.group));
+    this.seals = [];
   }
 
   reset() {
     const g = this.game;
-    for (const s of this.seals) g.scene.remove(s.group);
+    this.clearSeals();
     this.seals = this.L.seals.map(p => new Seal(this, p));
-    this.boss?.dispose();
-    this.boss = null;
+    this.clearBoss();
     this.phase = 'seals';
     this.escape = 0;
     this.debrisT = 0;
@@ -172,14 +117,13 @@ export class CoreMission {
   }
 
   markers() {
-    const out = [];
-    const m = (p, dy, label, kind) => out.push({ pos: new THREE.Vector3(p.x, p.y + dy, p.z), label, kind });
+    const out = this.clearMarks();
     if (this.phase === 'seals')
       for (const s of this.seals) {
-        if (s.alive) m(s.pos, 5, 'Sello', 'boss');
+        if (s.alive) this.mark(s.pos, 5, 'Sello', 'boss');
       }
-    else if (this.phase === 'boss' && this.boss) m(this.boss.pivot.getWorldPosition(new THREE.Vector3()), 6, 'Soberana', 'boss');
-    else if (this.phase === 'escape') m(this.L.exit, 2, 'Salida', 'exit');
+    else if (this.phase === 'boss' && this.boss) this.mark(this.boss.pivot.getWorldPosition(_v), 6, 'Soberana', 'boss');
+    else if (this.phase === 'escape') this.mark(this.L.exit, 2, 'Salida', 'exit');
     return out;
   }
 
@@ -246,7 +190,7 @@ export class CoreMission {
         P.damage(9999);
       }
     }
-    this.director(dt);
+    this.director(dt, { step: this.phase === 'seals' ? this.sealsBroken : 0, far: 14, jitter: 2 });
   }
 
   onSealBroken(s) {
@@ -255,7 +199,7 @@ export class CoreMission {
     g.effects.explosion?.(s.pos.clone().setY(2.6), 6);
     g.sound.explosion?.(0.8);
     g.sound.kill();
-    g.scene.remove(s.group);
+    release(s.group);
     g.score(500);
     g.pickups.spawn('ammo', s.pos.clone());
     g.hud.toast(`Sello roto (${this.sealsBroken}/4)`, 'good', 2);
@@ -278,36 +222,5 @@ export class CoreMission {
     for (const e of g.enemies) if (e.alive) e.damage(9999, e.center.clone(), new THREE.Vector3(0, -1, 0), true);
     this.phase = 'escape';
     this.announce();
-  }
-
-  director(dt) {
-    const g = this.game;
-    const ph = PHASES[this.phase];
-    if (!ph) return;
-    const alive = g.enemies.filter(e => e.alive).length;
-    const idx = this.phase === 'seals' ? this.sealsBroken : 0;
-    const maxAlive = ph.maxAlive[Math.min(ph.maxAlive.length - 1, idx)] * g.quality.enemyScale * (g.diff?.count ?? 1);
-    this.spawnT -= dt;
-    if (this.spawnT > 0 || alive >= maxAlive) return;
-    this.spawnT = ph.interval * (0.7 + Math.random() * 0.6);
-    let r = Math.random(),
-      kind = 'esquirla';
-    for (const k in ph.mix) {
-      r -= ph.mix[k];
-      if (r <= 0) {
-        kind = k;
-        break;
-      }
-    }
-    const P = g.player.pos;
-    const cands = this.L.spawns
-      .map(s => ({ s, d: s.distanceTo(P) }))
-      .filter(c => c.d > 14)
-      .map(c => ({ ...c, seen: lineOfSight(this.L.boxes, new THREE.Vector3(c.s.x, 1.5, c.s.z), g.camera.position) }))
-      .sort((a, b) => a.seen - b.seen || a.d - b.d)
-      .slice(0, 4);
-    if (!cands.length) return;
-    const c = cands[Math.floor(Math.random() * cands.length)].s;
-    g.spawnEnemy(kind, jitterSpawn(g.level, c, 2), { hunt: true });
   }
 }

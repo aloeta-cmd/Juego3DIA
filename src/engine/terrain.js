@@ -513,7 +513,7 @@ export class Scatter {
           _m.compose(_p.set(it.x, it.y, it.z), _q, _s.set(k, k * (it.sy || 1), k));
           mesh.setMatrixAt(n, _m);
         }
-        mesh.instanceColor.setXYZ(n, ...it.rgb);
+        mesh.instanceColor.setXYZ(n, it.rgb[0], it.rgb[1], it.rgb[2]);
         n++;
       }
       mesh.count = n;

@@ -2,17 +2,12 @@
 // oleada de élite cada 5 y un Coloso de Sal cada 10. Se guarda la mejor oleada.
 import * as THREE from 'three';
 import { Colossus } from '../refineria/boss.js';
-import { lineOfSight } from '../../engine/physics.js';
-import { jitterSpawn } from '../../engine/levelcheck.js';
+import { MissionBase } from '../../engine/mission.js';
 
 const BREAK = 7;
 
-export class WavesMission {
-  constructor(game) {
-    this.game = game;
-    this.L = game.level;
-    this.isWaves = true;
-  }
+export class WavesMission extends MissionBase {
+  isWaves = true;
 
   get bossName() {
     return 'COLOSO DE SAL';
@@ -30,13 +25,8 @@ export class WavesMission {
     return this.phase === 'break' ? 0.45 : this.wave % 5 === 0 ? 1 : 0.85;
   }
 
-  dispose() {
-    if (this.boss) this.game.scene.remove(this.boss.group, this.boss.ring);
-  }
-
   reset() {
-    this.dispose();
-    this.boss = null;
+    this.clearBoss();
     this.wave = 0;
     this.useTarget = null;
     this.queue = [];
@@ -80,11 +70,13 @@ export class WavesMission {
   }
 
   get remaining() {
-    return this.queue.length + this.game.enemies.filter(e => e.alive).length + (this.boss?.active ? 1 : 0);
+    return this.queue.length + this.alive + (this.boss?.active ? 1 : 0);
   }
 
   markers() {
-    return this.boss?.active ? [{ pos: new THREE.Vector3(this.boss.pos.x, 9, this.boss.pos.z), label: 'Coloso', kind: 'boss' }] : [];
+    const out = this.clearMarks();
+    if (this.boss?.active) this.mark(this.boss.pos, 9 - this.boss.pos.y, 'Coloso', 'boss');
+    return out;
   }
 
   objectiveText() {
@@ -104,11 +96,11 @@ export class WavesMission {
     this.boss?.update(dt);
     // aparición escalonada
     this.spawnT -= dt;
-    const alive = g.enemies.filter(e => e.alive).length;
+    const alive = this.alive;
     if (this.queue.length && this.spawnT <= 0 && alive < this.maxAlive) {
       this.spawnT = Math.max(0.35, 1.6 - this.wave * 0.06);
       const kind = this.queue.shift();
-      const p = this.pickSpawn();
+      const p = this.pickSpawn({ best: 5 });
       if (p) g.spawnEnemy(kind, p, { hunt: true });
     }
     if (!this.queue.length && alive === 0 && !(this.boss && this.boss.active)) {
@@ -123,10 +115,7 @@ export class WavesMission {
           r = 6 + Math.random() * 20;
         g.pickups.spawn(i ? 'ammo' : 'health', new THREE.Vector3(Math.cos(a) * r, 0, 30 + Math.sin(a) * 8 - 10));
       }
-      if (this.boss) {
-        g.scene.remove(this.boss.group, this.boss.ring);
-        this.boss = null;
-      }
+      this.clearBoss();
       this.startBreak();
     }
   }
@@ -134,19 +123,5 @@ export class WavesMission {
   onBossKilled() {
     this.game.score(2000);
     this.game.sound.waveClear();
-  }
-
-  pickSpawn() {
-    const g = this.game,
-      P = g.player.pos;
-    const cands = this.L.spawns
-      .map(s => ({ s, d: s.distanceTo(P) }))
-      .filter(c => c.d > 16)
-      .map(c => ({ ...c, seen: lineOfSight(this.L.boxes, new THREE.Vector3(c.s.x, 1.5, c.s.z), g.camera.position) }))
-      .sort((a, b) => a.seen - b.seen || a.d - b.d)
-      .slice(0, 5);
-    if (!cands.length) return null;
-    const c = cands[Math.floor(Math.random() * cands.length)].s;
-    return jitterSpawn(g.level, c);
   }
 }

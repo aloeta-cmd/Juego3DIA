@@ -6,16 +6,11 @@ export const ARENA = 50;
 const CELL = 1;
 const N = Math.ceil((ARENA * 2) / CELL);
 const INF = 1e9;
-const NB = [
-  [1, 0, 1],
-  [-1, 0, 1],
-  [0, 1, 1],
-  [0, -1, 1],
-  [1, 1, 1.414],
-  [1, -1, 1.414],
-  [-1, 1, 1.414],
-  [-1, -1, 1.414],
-];
+// vecinos (dx, dz y coste de cada paso) en arrays planos: el campo se recalcula 4 veces por
+// segundo sobre 10 000 celdas y recorrer listas de listas generaba mucha basura
+const NX = [1, -1, 0, 0, 1, 1, -1, -1];
+const NZ = [0, 0, 1, -1, 1, -1, 1, -1];
+const NW = [1, 1, 1, 1, 1.414, 1.414, 1.414, 1.414];
 
 export class NavField {
   constructor(level) {
@@ -40,7 +35,7 @@ export class NavField {
         }
     }
     this.heap = new MinHeap(N * N * 4);
-    this.lastKey = '';
+    this.last = []; // celdas objetivo del último cálculo
   }
 
   cellX(x) {
@@ -52,32 +47,40 @@ export class NavField {
 
   /** Recalcula el campo hacia las posiciones objetivo (array de Vector3). */
   compute(targets) {
-    const key = targets.map(t => this.cellX(t.x) + ',' + this.cellZ(t.z)).join('|');
-    if (key === this.lastKey) return;
-    this.lastKey = key;
+    const last = this.last;
+    let same = last.length === targets.length;
+    last.length = targets.length;
+    for (let i = 0; i < targets.length; i++) {
+      const cell = this.cellZ(targets[i].z) * N + this.cellX(targets[i].x);
+      if (last[i] !== cell) same = false;
+      last[i] = cell;
+    }
+    if (same) return;
     const { cost, blocked, heap } = this;
     cost.fill(INF);
     heap.clear();
-    for (const t of targets) {
-      let idx = this.cellZ(t.z) * N + this.cellX(t.x);
+    for (let idx of last) {
       if (blocked[idx]) idx = this.nearestFree(idx);
       if (idx < 0) continue;
       cost[idx] = 0;
       heap.push(idx, 0);
     }
     while (heap.size) {
-      const [idx, c] = heap.pop();
+      const idx = heap.pop(),
+        c = heap.top;
       if (c > cost[idx]) continue;
       const x = idx % N,
         z = (idx / N) | 0;
-      for (const [dx, dz, w] of NB) {
+      for (let k = 0; k < 8; k++) {
+        const dx = NX[k],
+          dz = NZ[k];
         const nx = x + dx,
           nz = z + dz;
         if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue;
         const ni = nz * N + nx;
         if (blocked[ni]) continue;
         if (dx && dz && (blocked[z * N + nx] || blocked[nz * N + x])) continue; // sin cortar esquinas
-        const nc = c + w;
+        const nc = c + NW[k];
         if (nc < cost[ni]) {
           cost[ni] = nc;
           heap.push(ni, nc);
@@ -91,7 +94,9 @@ export class NavField {
         let best = cost[i],
           bx = 0,
           bz = 0;
-        for (const [dx, dz] of NB) {
+        for (let k = 0; k < 8; k++) {
+          const dx = NX[k],
+            dz = NZ[k];
           const nx = x + dx,
             nz = z + dz;
           if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue;
@@ -162,6 +167,7 @@ class MinHeap {
     this.idx = new Int32Array(cap);
     this.pri = new Float32Array(cap);
     this.size = 0;
+    this.top = 0; // prioridad del último elemento sacado
   }
   clear() {
     this.size = 0;
@@ -196,6 +202,7 @@ class MinHeap {
     }
     this.idx[k] = li;
     this.pri[k] = lp;
-    return [ri, rp];
+    this.top = rp;
+    return ri;
   }
 }

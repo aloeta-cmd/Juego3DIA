@@ -4,21 +4,19 @@
 //  Fase 2: dos rayos giratorios (saltar / agacharse) + Espejismos
 //  Fase 3: golpes con onda de choque, ráfagas dirigidas y espiral rápida
 import * as THREE from 'three';
-import { Part } from '../../engine/bossPart.js';
+import { BossBase, Part, shockRing } from '../../engine/bossPart.js';
+import { crystalMat, glowMat } from '../../engine/materials.js';
 
 const _v = new THREE.Vector3();
+const _from = new THREE.Vector3();
 const HOVER = 7.5,
   LOW = 3;
 
-export class Sovereign {
+export class Sovereign extends BossBase {
   constructor(game, level = 1) {
-    this.game = game;
+    super(game);
     this.name = 'LA SOBERANA DE SAL';
-    this.group = new THREE.Group();
     this.pos = this.group.position;
-    this.active = false;
-    this.dead = false;
-    this.t = 0;
     this.state = 'intro';
     this.stateT = 2.5;
     this.exposed = false;
@@ -31,20 +29,13 @@ export class Sovereign {
     this.pivot = new THREE.Group();
     this.pivot.position.y = 20;
     this.group.add(this.pivot);
-    this.bodyMat = new THREE.MeshStandardMaterial({
-      color: 0xffd0f0,
-      emissive: 0xff40b0,
-      emissiveIntensity: 0.6,
-      roughness: 0.15,
-      metalness: 0.3,
-      flatShading: true,
-    });
+    this.bodyMat = crystalMat(0xffd0f0, 0xff40b0, 0.6, { roughness: 0.15, metalness: 0.3 });
     const body = new THREE.Mesh(new THREE.OctahedronGeometry(2.6, 0), this.bodyMat);
     body.scale.y = 1.6;
     body.castShadow = true;
     this.pivot.add(body);
     this.rings = [];
-    const ringMat = new THREE.MeshStandardMaterial({ color: 0xffe0f8, emissive: 0xff70d0, emissiveIntensity: 1.2, flatShading: true });
+    const ringMat = crystalMat(0xffe0f8, 0xff70d0, 1.2);
     for (let i = 0; i < 3; i++) {
       const r = new THREE.Mesh(new THREE.TorusGeometry(4 + i * 0.9, 0.14, 4, 32), ringMat);
       r.rotation.x = Math.PI / 2 + (i - 1) * 0.4;
@@ -52,9 +43,10 @@ export class Sovereign {
       this.rings.push(r);
     }
     this.orbit = new THREE.Group();
-    const oMat = new THREE.MeshStandardMaterial({ color: 0xc8f4ff, emissive: 0x40c8ff, emissiveIntensity: 1.4, flatShading: true });
+    const oMat = crystalMat(0xc8f4ff, 0x40c8ff, 1.4),
+      oGeo = new THREE.OctahedronGeometry(0.5, 0);
     for (let i = 0; i < 6; i++) {
-      const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.5, 0), oMat);
+      const m = new THREE.Mesh(oGeo, oMat);
       const a = (i / 6) * Math.PI * 2;
       m.position.set(Math.cos(a) * 6.5, 0, Math.sin(a) * 6.5);
       m.scale.y = 1.8;
@@ -64,53 +56,29 @@ export class Sovereign {
     const hp = (1 + 0.1 * (level - 1)) * (game.diff?.hp ?? 1);
     this.core = new Part(this, body, 3, Math.round(2600 * hp), 0xffc0e8);
     this.core.isCore = true;
-    this.shields = [];
     this.parts = [this.core];
 
     // rayos giratorios
-    const beamMat = new THREE.MeshBasicMaterial({ color: 0xff70d0, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+    const beamGeo = new THREE.BoxGeometry(1, 0.25, 0.25).translate(0.5, 0, 0);
     this.beams = [0, 1].map(() => {
-      const b = new THREE.Mesh(new THREE.BoxGeometry(1, 0.25, 0.25).translate(0.5, 0, 0), beamMat.clone());
+      const b = new THREE.Mesh(beamGeo, glowMat(0xff70d0, 0.85));
       b.visible = false;
-      game.scene.add(b);
       return b;
     });
     // onda de choque
-    this.ring = new THREE.Mesh(
-      new THREE.RingGeometry(0.85, 1, 48).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({
-        color: 0xffd0f0,
-        transparent: true,
-        opacity: 0.8,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-      }),
-    );
-    this.ring.visible = false;
+    this.ring = shockRing(0xffd0f0);
     this.ringR = 0;
-    game.scene.add(this.ring);
+    this.nodes.push(...this.beams, this.ring);
+    game.scene.add(...this.beams, this.ring);
   }
 
   get shieldsUp() {
     return !this.exposed;
   }
-  get shieldsLeft() {
-    return 0;
-  }
-  get hpFrac() {
-    return Math.max(0, this.core.hp / this.core.maxHp);
-  }
-
   activate() {
     this.active = true;
     this.game.scene.add(this.group);
     this.game.sound.enemyCharge(0, 1);
-  }
-  dispose() {
-    const s = this.game.scene;
-    s.remove(this.group, this.ring);
-    for (const b of this.beams) s.remove(b);
   }
 
   onImmune() {
@@ -136,7 +104,7 @@ export class Sovereign {
       P = g.player;
     this.t += dt;
     this.stateT -= dt;
-    this.core.flash = Math.max(0, this.core.flash - dt * 6);
+    this.core.fade(dt);
     this.bodyMat.emissiveIntensity = (this.exposed ? 2.4 : 0.6) + this.core.flash * 3 + Math.sin(this.t * 4) * 0.25;
     const spin = this.exposed ? 0.2 : 1 + this.phase * 0.4;
     this.rings.forEach((r, i) => {
@@ -208,7 +176,7 @@ export class Sovereign {
   attack(dt) {
     const g = this.game,
       P = g.player;
-    const from = this.pivot.getWorldPosition(new THREE.Vector3());
+    const from = this.pivot.getWorldPosition(_from);
     // espiral de proyectiles (dos brazos), más rápida en fase 3
     this.fireT -= dt;
     const every = this.phase === 3 ? 0.07 : this.phase === 2 ? 0.14 : 0.09;

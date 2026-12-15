@@ -470,6 +470,25 @@ function addDissolve(mat, dissolve, edge) {
 
 const _inv = new THREE.Matrix4();
 
+// Reserva de modelos por tipo: al morir, el modelo vuelve aquí y lo usa el siguiente enemigo.
+// Así aparecer no crea materiales ni matrices, y la memoria no crece con las oleadas.
+const POOL = {};
+
+/** Modelo listo para usar: uno de la reserva o, si no queda, uno nuevo. */
+export function takeEnemyModel(kind, cfg, opts = {}) {
+  const rig = POOL[kind]?.pop();
+  if (!rig) return buildEnemyModel(kind, cfg, opts);
+  rig.reset();
+  rig.setShadows(!!opts.shadows);
+  return rig;
+}
+
+/** Devuelve el modelo a la reserva. */
+export function returnEnemyModel(rig) {
+  rig.root.removeFromParent();
+  (POOL[rig.kind] ??= []).push(rig);
+}
+
 /**
  * Crea el modelo de un enemigo: { root, body, core, shell, glow, parts, animate(e, dt), sync(), setFar(), setShadows(), setDissolve(), dispose() }.
  * `parts` son nodos (Object3D, no mallas) cuya transformación se lleva al shader con sync().
@@ -523,6 +542,7 @@ export function buildEnemyModel(kind, cfg, { shadows = false } = {}) {
   root.add(low);
 
   return {
+    kind,
     root,
     body,
     core,
@@ -539,6 +559,22 @@ export function buildEnemyModel(kind, cfg, { shadows = false } = {}) {
         const p = pivots[i];
         mats[i].multiplyMatrices(o.matrix, _inv.makeTranslation(-p[0], -p[1], -p[2]));
       }
+    },
+    /** Deja el modelo como recién creado. */
+    reset() {
+      for (const o of [root, ...nodes]) {
+        o.position.set(0, 0, 0);
+        o.rotation.set(0, 0, 0);
+        o.scale.set(1, 1, 1);
+      }
+      for (let i = 1; i < nodes.length; i++) nodes[i].position.set(...pivots[i]);
+      for (const m of mats) m.identity();
+      dissolve.value = 0;
+      shell.emissive.copy(baseEmissive);
+      shell.opacity = glass ? 0.8 : 1;
+      glow.emissiveIntensity = 1.6;
+      this.setFar(false);
+      this.phase = Math.random() * 6;
     },
     setFar(far) {
       if (far === this.far) return;

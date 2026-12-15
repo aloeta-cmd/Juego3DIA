@@ -83,9 +83,11 @@ export function lineOfSight(boxes, a, b) {
 
 /**
  * Mueve un cilindro aproximado por AABB (pies en pos, radio r, alto h).
- * Modifica pos y vel. Devuelve { onGround, hitWall }.
+ * Modifica pos y vel. Devuelve { onGround, hitWall } (siempre el mismo objeto: se lee enseguida).
  */
-export function moveBody(boxes, pos, vel, dt, r, h, opts = {}) {
+const _moved = { onGround: false, hitWall: false };
+const NO_OPTS = {};
+export function moveBody(boxes, pos, vel, dt, r, h, opts = NO_OPTS) {
   const step = opts.step ?? 0.55;
   const wasGrounded = opts.grounded ?? false;
   let dx = vel.x * dt,
@@ -122,7 +124,9 @@ export function moveBody(boxes, pos, vel, dt, r, h, opts = {}) {
     if (vel.y < 0) vel.y = 0;
     onGround = true;
   }
-  return { onGround, hitWall };
+  _moved.onGround = onGround;
+  _moved.hitWall = hitWall;
+  return _moved;
 }
 
 function overlaps(b, p, r, h) {

@@ -2,6 +2,7 @@
 // jugador hacia ellos. Clic derecho / G / botón táctil / RB del mando.
 import * as THREE from 'three';
 import { raycastWorld } from './physics.js';
+import { crystalMat, glowMat, rodGeometry } from './materials.js';
 
 const RANGE = 34,
   CONE = 0.2,
@@ -10,22 +11,34 @@ const RANGE = 34,
 const _f = new THREE.Vector3();
 const _d = new THREE.Vector3();
 const _a = new THREE.Vector3();
+const _from = new THREE.Vector3();
 const _hit = {};
+const _m = new THREE.Matrix4();
+const _e = new THREE.Euler();
+const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+const MAX_ANCHORS = 32;
 
 export class Grapple {
   constructor(scene) {
     this.scene = scene;
     this.anchors = [];
-    this.group = new THREE.Group();
-    scene.add(this.group);
-    this.anchorGeo = new THREE.OctahedronGeometry(0.45, 0);
-    this.ringGeo = new THREE.TorusGeometry(0.7, 0.05, 4, 18);
-    this.mat = new THREE.MeshStandardMaterial({ color: 0xbff8ff, emissive: 0x3fd8ff, emissiveIntensity: 0.8, flatShading: true });
-    this.matOn = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffe080, emissiveIntensity: 1.4, flatShading: true });
-    this.rope = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.025, 0.025, 1, 5, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: 0xbff8ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }),
-    );
+    // Todos los anclajes se dibujan con dos mallas instanciadas (cristal y aro);
+    // el que está apuntado sale de ellas y se dibuja aparte, encendido.
+    const core = new THREE.OctahedronGeometry(0.45, 0),
+      ring = new THREE.TorusGeometry(0.7, 0.05, 4, 18);
+    const off = crystalMat(0xbff8ff, 0x3fd8ff, 0.8),
+      on = crystalMat(0xffffff, 0xffe080, 1.4);
+    this.sets = [core, ring].map(geo => {
+      const many = new THREE.InstancedMesh(geo, off, MAX_ANCHORS);
+      many.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      many.frustumCulled = false;
+      many.count = 0;
+      const lit = new THREE.Mesh(geo, on);
+      lit.visible = false;
+      scene.add(many, lit);
+      return { many, lit };
+    });
+    this.rope = new THREE.Mesh(rodGeometry(0.025), glowMat(0xbff8ff, 0.85));
     this.rope.visible = false;
     scene.add(this.rope);
     this.target = null;
@@ -35,17 +48,14 @@ export class Grapple {
 
   /** Anclajes del nivel (vacío si la zona no tiene). */
   setAnchors(points) {
-    for (const a of this.anchors) this.group.remove(a.mesh);
-    this.anchors = (points || []).map(p => {
-      const mesh = new THREE.Group();
-      const core = new THREE.Mesh(this.anchorGeo, this.mat);
-      const ring = new THREE.Mesh(this.ringGeo, this.mat);
-      mesh.add(core, ring);
-      mesh.position.copy(p);
-      this.group.add(mesh);
-      return { pos: p.clone(), mesh, core, ring };
-    });
     this.cancel();
+    this.target = null;
+    this.anchors = (points || []).slice(0, MAX_ANCHORS).map(p => ({ pos: p.clone() }));
+    for (const { many, lit } of this.sets) {
+      many.count = this.anchors.length;
+      lit.visible = false;
+    }
+    if (this.enabled) this.draw(0);
   }
 
   get enabled() {
@@ -58,17 +68,26 @@ export class Grapple {
     if (player) player.grappling = false;
   }
 
+  draw(t) {
+    const on = this.active || this.target;
+    this.sets.forEach(({ many, lit }, i) => {
+      if (i) _e.set(t * 1.5, t, 0);
+      else _e.set(0, t * 2, 0);
+      _m.makeRotationFromEuler(_e);
+      this.anchors.forEach((a, k) => many.setMatrixAt(k, a === on ? ZERO : _m.setPosition(a.pos)));
+      many.instanceMatrix.needsUpdate = true;
+      lit.visible = !!on;
+      if (on) {
+        lit.rotation.copy(_e);
+        lit.position.copy(on.pos);
+      }
+    });
+  }
+
   update(dt, input, game) {
     const { player, camera, sound } = game;
     this.cd -= dt;
-    const t = performance.now() * 0.001;
-    for (const a of this.anchors) {
-      a.ring.rotation.x = t * 1.5;
-      a.ring.rotation.y = t;
-      a.core.rotation.y = t * 2;
-      const on = a === this.target || a === this.active;
-      a.core.material = a.ring.material = on ? this.matOn : this.mat;
-    }
+    if (this.enabled) this.draw(performance.now() * 0.001);
     if (!this.enabled) {
       this.target = null;
       return;
@@ -112,7 +131,7 @@ export class Grapple {
       _d.divideScalar(Math.max(dist, 1e-3));
       player.vel.copy(_d).multiplyScalar(PULL * Math.min(1, 0.4 + this.activeT * 3));
       // cuerda desde el arma al anclaje
-      const from = game.weapon.muzzle.getWorldPosition(new THREE.Vector3());
+      const from = game.weapon.muzzle.getWorldPosition(_from);
       this.rope.position.copy(from);
       this.rope.lookAt(_a);
       this.rope.scale.set(1, 1, from.distanceTo(_a));

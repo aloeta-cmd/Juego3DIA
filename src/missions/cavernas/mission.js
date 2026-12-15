@@ -6,60 +6,43 @@
 import * as THREE from 'three';
 import { boulder, lathe } from '../../engine/organic.js';
 import { Geode } from './boss.js';
-import { lineOfSight } from '../../engine/physics.js';
-import { jitterSpawn } from '../../engine/levelcheck.js';
+import { MissionBase, count } from '../../engine/mission.js';
+import { crystalMat } from '../../engine/materials.js';
 import { DIRECTORS } from '../../content/index.js';
 
+const CENTER = { x: 0, z: 0 };
 const USE_TIME = 1.8,
   SLUICE_TIME = 2.5;
-const PHASES = DIRECTORS.cavernas; // tabla de aparición en src/content/directors.json
 
-export class CavernMission {
+export class CavernMission extends MissionBase {
   constructor(game) {
-    this.game = game;
-    const L = (this.L = game.level);
-    this.objects = [];
-    this.echoObjs = L.echoes.map(p => {
-      const g = new THREE.Group();
-      const mat = new THREE.MeshStandardMaterial({ color: 0xa0b0c0, emissive: 0x203040, emissiveIntensity: 1, flatShading: true });
-      const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.6, 0), mat);
-      c.scale.y = 2.2;
-      c.position.y = 1.4;
-      const base = new THREE.Mesh(boulder(5, 1).scale(1.9, 0.42, 1.9), new THREE.MeshStandardMaterial({ color: 0x40464f, flatShading: true }));
-      g.add(c, base);
-      g.position.copy(p);
-      game.scene.add(g);
-      this.objects.push(g);
-      return { pos: p, group: g, crystal: c, mat, done: false, progress: 0, name: 'Cristal de eco' };
+    super(game, DIRECTORS.cavernas);
+    const L = this.L;
+    const stone = color => new THREE.MeshStandardMaterial({ color, flatShading: true });
+    const baseGeo = boulder(5, 1).scale(1.9, 0.42, 1.9),
+      baseMat = stone(0x40464f),
+      crystalGeo = new THREE.OctahedronGeometry(0.6, 0);
+    this.echoObjs = L.echoes.map(pos => {
+      const group = new THREE.Group();
+      const mat = crystalMat(0xa0b0c0, 0x203040);
+      const crystal = new THREE.Mesh(crystalGeo, mat);
+      crystal.scale.y = 2.2;
+      crystal.position.y = 1.4;
+      group.add(crystal, new THREE.Mesh(baseGeo, baseMat));
+      group.position.copy(pos);
+      this.own(group);
+      return { pos, group, crystal, mat, done: false, progress: 0, name: 'Cristal de eco' };
     });
     // compuerta: rueda en la terraza alta
-    const sg = new THREE.Group();
-    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.09, 7, 22), new THREE.MeshStandardMaterial({ color: 0xe39a45, flatShading: true }));
-    wheel.position.y = 1.4;
-    const post = new THREE.Mesh(
-      lathe(
-        [
-          [0.55, 0],
-          [0.48, 0.14],
-          [0.26, 0.24],
-          [0.2, 1.0],
-          [0.3, 1.1],
-          [0.28, 1.4],
-          [0, 1.46],
-        ],
-        12,
-      ),
-      new THREE.MeshStandardMaterial({ color: 0x50565f, flatShading: true }),
-    );
-    sg.add(wheel, post);
-    sg.position.copy(L.sluice);
-    game.scene.add(sg);
-    this.objects.push(sg);
-    this.sluiceWheel = wheel;
-    this.beam = makeBeam(0x7fe8ff);
-    this.exitRing = makeRing(3, 0x7fe0c0);
-    game.scene.add(this.beam, this.exitRing);
-    this.objects.push(this.beam, this.exitRing);
+    const gate = new THREE.Group();
+    this.sluiceWheel = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.09, 7, 22), stone(0xe39a45));
+    this.sluiceWheel.position.y = 1.4;
+    const post = lathe([[0.55, 0], [0.48, 0.14], [0.26, 0.24], [0.2, 1.0], [0.3, 1.1], [0.28, 1.4], [0, 1.46]], 12); // prettier-ignore
+    gate.add(this.sluiceWheel, new THREE.Mesh(post, stone(0x50565f)));
+    gate.position.copy(L.sluice);
+    this.own(gate);
+    this.makeBeam(0x7fe8ff, 30);
+    this.exitRing = this.makeRing(3, 0x7fe0c0, { seg: 40, fill: false });
   }
 
   get bossName() {
@@ -69,7 +52,7 @@ export class CavernMission {
     return 'La Geoda calla. El eco de la caverna por fin se apaga.';
   }
   get echoesDone() {
-    return this.echoObjs.filter(e => e.done).length;
+    return count(this.echoObjs, 'done');
   }
   enemyLevel() {
     return { echoes: 3 + this.echoesDone * 0.3, drain: 4, boss: 4.5, extract: 5 }[this.phase] ?? 4;
@@ -81,11 +64,6 @@ export class CavernMission {
     return { echoes: 0.55, drain: 0.75, boss: 1, extract: 0.95, done: 0.3 }[this.phase] ?? 0.3;
   }
 
-  dispose() {
-    for (const o of this.objects) this.game.scene.remove(o);
-    this.boss?.dispose();
-  }
-
   reset() {
     const g = this.game,
       L = this.L;
@@ -94,8 +72,7 @@ export class CavernMission {
       e.progress = 0;
       e.mat.emissive.set(0x203040);
     }
-    this.boss?.dispose();
-    this.boss = null;
+    this.clearBoss();
     this.phase = 'echoes';
     this.sluice = 0;
     this.drainT = -1;
@@ -137,15 +114,14 @@ export class CavernMission {
   }
 
   markers() {
-    const out = [];
-    const m = (p, dy, label, kind) => out.push({ pos: new THREE.Vector3(p.x, p.y + dy, p.z), label, kind });
+    const out = this.clearMarks();
     if (this.phase === 'echoes')
       for (const e of this.echoObjs) {
-        if (!e.done) m(e.pos, 3, 'Eco', 'obj');
+        if (!e.done) this.mark(e.pos, 3, 'Eco', 'obj');
       }
-    else if (this.phase === 'drain') m(this.L.sluice, 2.5, 'Compuerta', 'obj');
-    else if (this.phase === 'boss' && this.boss) m(this.boss.pos, 6, 'Geoda', 'boss');
-    else if (this.phase === 'extract') m(this.L.exit, 2, 'Salida', 'exit');
+    else if (this.phase === 'drain') this.mark(this.L.sluice, 2.5, 'Compuerta', 'obj');
+    else if (this.phase === 'boss' && this.boss) this.mark(this.boss.pos, 6, 'Geoda', 'boss');
+    else if (this.phase === 'extract') this.mark(this.L.exit, 2, 'Salida', 'exit');
     return out;
   }
 
@@ -191,20 +167,12 @@ export class CavernMission {
     for (const e of this.echoObjs) {
       e.crystal.rotation.y += dt * (e.done ? 2 : 0.5);
     }
-    this.beam.material.opacity =
-      (0.25 + Math.sin(this.elapsed * 3) * 0.08) *
-      Math.min(1, Math.max(0.15, (Math.hypot(P.pos.x - this.beam.position.x, P.pos.z - this.beam.position.z) - 2) / 14));
+    this.pulseBeam();
 
     if (this.phase === 'echoes') {
-      let nearest = null,
-        nd = 1e9;
+      const nearest = this.nearest(this.echoObjs, 'done');
       for (const e of this.echoObjs) {
         if (e.done) continue;
-        const d = e.pos.distanceTo(P.pos);
-        if (d < nd) {
-          nd = d;
-          nearest = e;
-        }
         if (this.near(e.pos) && P.alive) {
           this.useTarget = e;
           if (input.use) {
@@ -255,7 +223,7 @@ export class CavernMission {
         g.victory();
       }
     }
-    this.director(dt);
+    this.director(dt, { step: this.phase === 'echoes' ? this.echoesDone : 0 });
   }
 
   completeEcho(e) {
@@ -276,16 +244,7 @@ export class CavernMission {
   startBoss() {
     const g = this.game;
     g.score(800);
-    g.weapon.addAmmoPack(2.5);
-    g.hud.toast('Suministros: munición para todas las armas', 'ammo', 2.5);
-    for (const [x, z, k] of [
-      [-18, 6, 'ammo'],
-      [18, 6, 'ammo'],
-      [0, -12, 'health'],
-      [-6, 22, 'ammo'],
-      [6, 22, 'health'],
-    ])
-      g.pickups.spawn(k, new THREE.Vector3(x, 0, z), { fixed: true });
+    this.supplies(CENTER, [[-18, 6, 'ammo'], [18, 6, 'ammo'], [0, -12, 'health'], [-6, 22, 'ammo'], [6, 22, 'health']]); // prettier-ignore
     this.phase = 'boss';
     this.boss = new Geode(g, this.L.pools, 1);
     this.boss.activate();
@@ -299,64 +258,4 @@ export class CavernMission {
     this.phase = 'extract';
     this.announce();
   }
-
-  director(dt) {
-    const g = this.game;
-    const ph = PHASES[this.phase];
-    if (!ph) return;
-    const alive = g.enemies.filter(e => e.alive).length;
-    const idx = this.phase === 'echoes' ? this.echoesDone : 0;
-    const maxAlive = ph.maxAlive[Math.min(ph.maxAlive.length - 1, idx)] * g.quality.enemyScale * (g.diff?.count ?? 1);
-    this.spawnT -= dt;
-    if (this.spawnT > 0 || alive >= maxAlive) return;
-    this.spawnT = ph.interval * (0.7 + Math.random() * 0.6);
-    let r = Math.random(),
-      kind = 'esquirla';
-    for (const k in ph.mix) {
-      r -= ph.mix[k];
-      if (r <= 0) {
-        kind = k;
-        break;
-      }
-    }
-    const P = g.player.pos;
-    const cands = this.L.spawns
-      .map(s => ({ s, d: s.distanceTo(P) }))
-      .filter(c => c.d > 16)
-      .map(c => ({ ...c, seen: lineOfSight(this.L.boxes, new THREE.Vector3(c.s.x, 1.5, c.s.z), g.camera.position) }))
-      .sort((a, b) => a.seen - b.seen || a.d - b.d)
-      .slice(0, 4);
-    if (!cands.length) return;
-    const c = cands[Math.floor(Math.random() * cands.length)].s;
-    g.spawnEnemy(kind, jitterSpawn(g.level, c), { hunt: true });
-  }
-}
-
-function makeBeam(color) {
-  const m = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.5, 0.9, 30, 12, 1, true).translate(0, 15, 0),
-    new THREE.MeshBasicMaterial({
-      color,
-      transparent: true,
-      opacity: 0.25,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      fog: false,
-    }),
-  );
-  m.visible = false;
-  return m;
-}
-
-function makeRing(r, color) {
-  const g = new THREE.Group();
-  g.add(
-    new THREE.Mesh(
-      new THREE.RingGeometry(r - 0.18, r, 40).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide }),
-    ),
-  );
-  g.visible = false;
-  return g;
 }

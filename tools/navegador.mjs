@@ -10,13 +10,14 @@ export const NIVELES = ['salina', 'refineria', 'cavernas', 'nucleo', 'arena'];
 /** Lee `--clave=valor` de la línea de órdenes. */
 export const opcion = (flags, k, d) => flags.find(f => f.startsWith(`--${k}=`))?.split('=')[1] ?? d;
 
-/** Sirve una compilación bajo /Juego3DIA/ en un puerto propio. */
-export function servir(dist, port) {
+/** Sirve una compilación bajo /Juego3DIA/ en un puerto propio; `cambiar(js)` puede retocar los .js al vuelo. */
+export function servir(dist, port, cambiar = null) {
   const root = resolve(dist);
   return createServer((req, res) => {
     const f = join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/Juego3DIA\//, '') || 'index.html');
     if (!f.startsWith(root) || !existsSync(f) || statSync(f).isDirectory()) return res.writeHead(404).end();
-    res.writeHead(200, { 'content-type': MIME[extname(f)] ?? 'application/octet-stream' }).end(readFileSync(f));
+    res.writeHead(200, { 'content-type': MIME[extname(f)] ?? 'application/octet-stream' });
+    res.end(cambiar && extname(f) === '.js' ? cambiar(readFileSync(f, 'utf8')) : readFileSync(f));
   }).listen(port);
 }
 

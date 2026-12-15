@@ -3,7 +3,8 @@
 //  Prisma: flota, mantiene distancia y dispara gotas de salmuera.
 //  Monolito: lento y duro, embiste.
 import * as THREE from 'three';
-import { buildEnemyModel } from './enemyModels.js';
+import { takeEnemyModel, returnEnemyModel } from './enemyModels.js';
+import { glowMat, rodGeometry } from './materials.js';
 import { moveBody, lineOfSight, raycastWorld } from './physics.js';
 import { ENEMIES } from '../content/index.js';
 
@@ -17,20 +18,23 @@ const _v2 = new THREE.Vector3();
 const _dir = { x: 0, z: 0 };
 const _eye = new THREE.Vector3();
 const _pe = new THREE.Vector3();
+const _from = new THREE.Vector3();
+const _aim = new THREE.Vector3();
+const _hit = {};
+const BEAM_GEO = rodGeometry(0.03);
+
+const onPlatform = (f, p) => !!f && p.x > f.minX - 0.2 && p.x < f.maxX + 0.2 && p.z > f.minZ - 0.2 && p.z < f.maxZ + 0.2 && p.y > f.y - 0.6;
 
 export class Enemy {
   constructor(kind, game, level = 1) {
     this.kind = kind;
     this.cfg = TYPES[kind];
     this.game = game;
-    this.rig = buildEnemyModel(kind, this.cfg, { shadows: !!game.quality?.enemyShadows });
+    this.rig = takeEnemyModel(kind, this.cfg, { shadows: !!game.quality?.enemyShadows });
     this.bodyMat = this.rig.shell;
     this.coreMat = this.rig.glow;
     if (kind === 'espejismo') {
-      this.beamMesh = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.03, 0.03, 1, 5, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2),
-        new THREE.MeshBasicMaterial({ color: 0xc0a0ff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }),
-      );
+      this.beamMesh = this.rig.beam ??= new THREE.Mesh(BEAM_GEO, glowMat(0xc0a0ff, 0.5)); // se recicla con el modelo
       this.beamMesh.visible = false;
       this.blinkT = 2 + Math.random() * 2;
     }
@@ -79,6 +83,15 @@ export class Enemy {
     if (this.cfg.flying) this.pos.y = 3.4;
     this.model.scale.setScalar(0.01);
     this.game.scene.add(this.group);
+  }
+
+  /** Sale de la escena y devuelve su modelo a la reserva. */
+  remove() {
+    if (this.removed) return;
+    this.removed = true;
+    this.beamMesh?.removeFromParent();
+    this.group.removeFromParent();
+    returnEnemyModel(this.rig);
   }
 
   get center() {
@@ -208,9 +221,8 @@ export class Enemy {
     const dist = Math.hypot(dx, dz);
     const dy = P.y - this.pos.y;
     const plat = g.level.platform;
-    const onPlat = p => !!plat && p.x > plat.minX - 0.2 && p.x < plat.maxX + 0.2 && p.z > plat.minZ - 0.2 && p.z < plat.maxZ + 0.2 && p.y > plat.y - 0.6;
-    const playerUp = onPlat(P),
-      meUp = this.cfg.flying ? false : onPlat(this.pos);
+    const playerUp = onPlatform(plat, P),
+      meUp = this.cfg.flying ? false : onPlatform(plat, this.pos);
 
     if (this.sees && dist < 9 && !(this.noDirectT > 0) && (this.cfg.flying || Math.abs(dy) < 1.2)) {
       out.x = dx / dist;
@@ -314,10 +326,7 @@ export class Enemy {
         if (this.rig.far) this.model.scale.setScalar(Math.max(0.01, 1 - d));
       }
       if (this.dying <= 0) {
-        if (this.beamMesh) g.scene.remove(this.beamMesh);
-        g.scene.remove(this.group);
-        this.rig.dispose();
-        this.removed = true;
+        this.remove();
       }
       return;
     }
@@ -505,7 +514,7 @@ export class Enemy {
       this.actT -= dt;
       this.vel.x *= 0.8;
       this.vel.z *= 0.8;
-      const from = this.coreWorld(new THREE.Vector3());
+      const from = this.coreWorld(_from);
       this.showBeam(from, this.aimPoint, this.actT > 0 ? 0.25 + (1 - this.actT / 0.85) * 0.35 : 1);
       this.coreMat.emissiveIntensity = 2 + (1 - this.actT / 0.85) * 6;
       if (this.actT <= 0) {
@@ -516,7 +525,7 @@ export class Enemy {
         const dir = this.aimPoint.clone().sub(from);
         const len = dir.length();
         dir.normalize();
-        const wall = raycastWorld(g.level.boxes, from, dir, len + 30, {});
+        const wall = raycastWorld(g.level.boxes, from, dir, len + 30, _hit);
         const reach = wall ? wall.dist : len + 30;
         const pc = P.pos.clone();
         pc.y += P.height * 0.6;
@@ -531,7 +540,7 @@ export class Enemy {
     }
     if (this.act === 'beamFire') {
       this.actT -= dt;
-      this.showBeam(this.coreWorld(new THREE.Vector3()), this.beamEnd, 2.5);
+      this.showBeam(this.coreWorld(_from), this.beamEnd, 2.5);
       if (this.actT <= 0) {
         this.act = null;
         this.beamMesh.visible = false;
@@ -659,8 +668,8 @@ export class Enemy {
   fire() {
     const g = this.game,
       P = g.player;
-    const from = this.coreWorld(new THREE.Vector3());
-    const target = g.camera.position.clone();
+    const from = this.coreWorld(_from);
+    const target = _aim.copy(g.camera.position);
     target.y -= 0.35;
     const speed = 19;
     const t = from.distanceTo(target) / speed;
@@ -873,7 +882,7 @@ export class Projectiles {
       const pos = p.pos;
       const step = p.vel.length() * dt;
       _v.copy(p.vel).normalize();
-      const hit = raycastWorld(game.level.boxes, pos, _v, step, {});
+      const hit = raycastWorld(game.level.boxes, pos, _v, step, _hit);
       pos.addScaledVector(p.vel, dt);
       p.rot += dt * 8;
       // impacto con el jugador (segmento vertical del cuerpo)
@@ -883,7 +892,7 @@ export class Projectiles {
       let boom = null;
       if (P.alive && dd < (p.rock ? 1.0 : 0.6)) {
         P.damage(p.dmg, pos);
-        game.effects.burst(pos, _v.clone().negate(), 8, color, 3, 0.4, 0.8);
+        game.effects.burst(pos, _v.negate(), 8, color, 3, 0.4, 0.8);
         boom = pos;
         p.life = 0;
       } else if (hit) {

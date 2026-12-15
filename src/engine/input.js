@@ -1,5 +1,7 @@
 // Entrada unificada: teclado + ratón (Pointer Lock). Los controles táctiles
 // escriben en los mismos campos (move, look, fire, ...).
+const _look = [0, 0];
+
 export class Input {
   constructor(canvas) {
     this.canvas = canvas;
@@ -177,7 +179,9 @@ export class Input {
     this.lastLookX = x;
     this.lastLookY = y;
     this.lookX = this.lookY = 0;
-    return [x, y];
+    _look[0] = x;
+    _look[1] = y;
+    return _look;
   }
 
   endFrame() {

@@ -1,17 +1,21 @@
 // Ambiente: mapa de entorno del cielo, polvo de sal en suspensión y halos de luz.
 import * as THREE from 'three';
 
+let envTarget = null;
+/** Mapa de entorno de la zona actual: el cielo prefiltrado, para reflejos suaves en cristales y metal. */
 export function makeEnvironment(renderer, skyMaterial) {
-  // Renderiza el cielo a un cubemap prefiltrado para reflejos suaves en cristales y metal.
   const pmrem = new THREE.PMREMGenerator(renderer);
   const s = new THREE.Scene();
   s.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), skyMaterial));
   const ground = new THREE.Mesh(new THREE.CircleGeometry(9.5, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xd9c4c4 }));
   ground.position.y = -0.4;
   s.add(ground);
-  const rt = pmrem.fromScene(s, 0.02);
+  envTarget?.dispose(); // el de la zona anterior
+  envTarget = pmrem.fromScene(s, 0.02);
   pmrem.dispose();
-  return rt.texture;
+  for (const m of s.children) m.geometry.dispose();
+  ground.material.dispose();
+  return envTarget.texture;
 }
 
 export class Dust {
@@ -80,7 +84,6 @@ export class Dust {
   }
 }
 
-/** Halos aditivos (sprites) en farolas y nidos de cristal. */
 /** Halos aditivos en farolas y nidos de cristal: una sola nube de puntos (1 draw call). */
 let glowTex = null;
 export function addGlows(scene, points, color, size) {
@@ -95,6 +98,7 @@ export function addGlows(scene, points, color, size) {
     g.fillStyle = grd;
     g.fillRect(0, 0, 64, 64);
     glowTex = new THREE.CanvasTexture(c);
+    glowTex.userData.shared = true; // la usan todas las zonas: no se libera al salir de una
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute(
