@@ -233,7 +233,7 @@ export class Mission extends MissionBase {
       }
     }
 
-    this.director(dt, { step: this.phase === 'valves' ? this.valvesDone : 0, far: 18, twist: this.twist });
+    this.director(dt, { step: this.phase === 'valves' ? this.valvesDone : 0, far: 18, twist: k => this.twist(k) });
   }
 
   completeValve(v) {
@@ -266,10 +266,10 @@ export class Mission extends MissionBase {
   }
 
   /** Al avanzar con las válvulas se cuelan Monolitos y Espejismos que la tabla no trae. */
-  twist = kind => {
+  twist(kind) {
     if (this.phase !== 'valves') return kind;
     if (this.valvesDone >= 1 && Math.random() < 0.12) return 'monolito';
     if (this.valvesDone >= 2 && Math.random() < 0.15) return 'espejismo';
     return kind;
-  };
+  }
 }

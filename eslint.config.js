@@ -15,5 +15,5 @@ export default [
       'no-empty': ['error', { allowEmptyCatch: true }],
     },
   },
-  { files: ['scripts/**', '*.config.js', 'tests/**'], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
+  { files: ['scripts/**', 'tools/**', '*.config.js', 'tests/**'], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
 ];

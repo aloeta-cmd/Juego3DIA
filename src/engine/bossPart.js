@@ -1,6 +1,7 @@
 // Blancos rompibles (colmenas, sellos, piezas de jefe) y base común de los jefes.
 import * as THREE from 'three';
 import { release } from './dispose.js';
+import { glowMat } from './materials.js';
 
 const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
@@ -94,10 +95,4 @@ export class BossBase {
 
 /** Onda de choque que se expande por el suelo. */
 export const shockRing = color =>
-  Object.assign(
-    new THREE.Mesh(
-      new THREE.RingGeometry(0.85, 1, 48).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
-    ),
-    { visible: false },
-  );
+  Object.assign(new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 48).rotateX(-Math.PI / 2), glowMat(color, 0.8, { side: THREE.DoubleSide })), { visible: false });

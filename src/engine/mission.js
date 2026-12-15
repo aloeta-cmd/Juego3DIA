@@ -85,7 +85,7 @@ export class MissionBase {
   makeRing(r, color, { seg = 48, fill = true, ticks = 0 } = {}) {
     const g = new THREE.Group();
     const mat = (opacity, extra) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, ...extra });
-    const ring = new THREE.Mesh(new THREE.RingGeometry(r - 0.18, r, seg).rotateX(-Math.PI / 2), mat(0.7, { side: THREE.DoubleSide }));
+    const ring = new THREE.Mesh(new THREE.RingGeometry(r - 0.18, r, seg).rotateX(-Math.PI / 2), mat(0.7, { side: THREE.DoubleSide, forceSinglePass: true }));
     const tickGeo = ticks && new THREE.BoxGeometry(0.12, 0.6, 0.12);
     for (let i = 0; i < ticks; i++) {
       const a = (i / ticks) * Math.PI * 2;

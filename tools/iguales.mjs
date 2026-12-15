@@ -1,6 +1,6 @@
 // Comprueba que dos compilaciones pintan lo mismo, píxel a píxel, con reloj y azar fijos.
 //   node tools/iguales.mjs <dist antes> <dist después> [--solo=salina] [--calidad=alta,baja] [--salida=carpeta]
-// Por nivel compara las 4 vistas fijas y una partida de 2,5 s con los cuatro enemigos.
+// Por nivel compara las 4 vistas fijas, una partida de 2,5 s con los cuatro enemigos y otra de 9 s con el jefe.
 import process from 'node:process';
 import { writeFileSync } from 'node:fs';
 import { NIVELES, abrirChrome, abrirJuego, irANivel, ocultarMenus, opcion, servir } from './navegador.mjs';
@@ -8,6 +8,8 @@ import { VISTAS } from './escenario/vistas.mjs';
 
 const [a, b, ...flags] = process.argv.slice(2);
 const PORTS = [4301, 4302];
+// Dibujar algo con instancias (o dejar de hacerlo) mueve el redondeo de la GPU en unos pocos píxeles de borde.
+const TOLERANCIA = 20; // de 921 600; no cuentan los que cambian 1 nivel de 255
 // three.js gasta Math.random() en el identificador de cada objeto que crea: se le da otro dado para que
 // crear menos objetos no cambie las tiradas de la partida
 const otroDado = js => js.replaceAll('Math.random()*0xffffffff', '__uuid()*0xffffffff');
@@ -60,13 +62,15 @@ try {
         };
         const [p, q] = [await px(x), await px(y)];
         let n = 0,
+          big = 0,
           max = 0;
         for (let i = 0; i < p.length; i += 4) {
           const d = Math.max(Math.abs(p[i] - q[i]), Math.abs(p[i + 1] - q[i + 1]), Math.abs(p[i + 2] - q[i + 2]));
           if (d) n++;
+          if (d > 1) big++;
           max = Math.max(max, d);
         }
-        return { n, max, total: p.length / 4 };
+        return { n, big, max };
       },
       [x.toString('base64'), y.toString('base64')],
     );
@@ -118,21 +122,46 @@ try {
           g.input.mouseFire = false;
         });
         list.push(await foto(page));
+        // jefe: colmenas o sellos rotos, escudos caídos y varios ataques
+        await page.evaluate(id => {
+          const g = window.salinar,
+            m = g.mission;
+          window.__seed(23);
+          for (const e of g.enemies) if (e.alive) e.damage(1e9, e.pos.clone(), e.vel.clone().set(0, 1, 0), true);
+          g.player.health = g.player.maxHealth = 1e6;
+          if (id === 'salina') Object.assign(m, { phase: 'defend', defend: 99 });
+          if (id === 'refineria') {
+            for (const c of m.cellObjs) m.takeCell(c);
+            window.__step(20);
+            for (const h of m.hives) h.damage(1e9);
+            Object.assign(m, { phase: 'survive', survive: 99 });
+          }
+          if (id === 'cavernas') Object.assign(m, { phase: 'drain', drainT: 5 });
+          if (id === 'nucleo') for (const s of m.seals) s.damage(1e9);
+          if (id === 'arena') ((m.wave = 9), m.startWave());
+          window.__step(200);
+          for (const p of m.boss.shields) p.damage(1e9);
+          window.__step(340);
+          const at = m.boss.core.mesh.getWorldPosition(g.player.pos.clone());
+          g.player.yaw = Math.atan2(g.player.pos.x - at.x, g.player.pos.z - at.z);
+          window.__step(2);
+        }, id);
+        list.push(await foto(page));
         shots.push(list);
         await ctx.close();
       }
       const out = [];
       for (let i = 0; i < shots[0].length; i++) {
         const r = await compare(shots[0][i], shots[1][i]);
-        if (r.n) bad++;
+        if (r.big > TOLERANCIA) bad++;
         out.push(r.n ? `${r.n} px (máx ${r.max})` : 'igual');
         if (opcion(flags, 'salida')) shots.forEach((s, k) => writeFileSync(`${opcion(flags, 'salida')}/${calidad}-${id}-${i + 1}-${'ab'[k]}.png`, s[i]));
       }
-      console.log(`${calidad.padEnd(5)} ${id.padEnd(10)} vistas: ${out.slice(0, 4).join(', ')} · partida: ${out[4]}`);
+      console.log(`${calidad.padEnd(5)} ${id.padEnd(10)} vistas: ${out.slice(0, 4).join(', ')} · partida: ${out[4]} · jefe: ${out[5]}`);
     }
 } finally {
   await browser.close();
   servers.forEach(s => s.close());
 }
-console.log(bad ? `${bad} imágenes distintas` : 'todas las imágenes son idénticas');
+console.log(bad ? `${bad} imágenes distintas` : `ninguna imagen difiere en más de ${TOLERANCIA} píxeles`);
 process.exit(bad ? 1 : 0);

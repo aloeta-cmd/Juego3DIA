@@ -7,7 +7,9 @@ import { MissionBase } from '../../engine/mission.js';
 const BREAK = 7;
 
 export class WavesMission extends MissionBase {
-  isWaves = true;
+  get isWaves() {
+    return true;
+  }
 
   get bossName() {
     return 'COLOSO DE SAL';
