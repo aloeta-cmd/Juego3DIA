@@ -2,7 +2,7 @@
 // colisión son las mismas cajas simples de siempre (tests/unit/scenery.test.js lo comprueba).
 import * as THREE from 'three';
 import { ATMOSPHERES } from '../../content/index.js';
-import { createBuilder } from '../../engine/builder.js';
+import { createBuilder, points } from '../../engine/builder.js';
 import layout from './layout.json';
 
 const A = 50; // medio lado de la arena jugable
@@ -260,7 +260,7 @@ export function buildLevel(scene, quality) {
   }
 
   // ---------- Charcos de salmuera ----------
-  for (const [x, z, r] of [
+  B.puddles([
     [-6, 34, 1.7],
     [5, 23, 1.3],
     [-20, 10, 1.9],
@@ -273,8 +273,7 @@ export function buildLevel(scene, quality) {
     [-34, 40, 1.7],
     [-20, -42, 1.4],
     [38, -38, 1.8],
-  ])
-    B.puddle(x, z, r);
+  ]);
 
   // ---------- Agujas de sal en el exterior ----------
   for (let i = 0; i < 16; i++) {
@@ -291,7 +290,7 @@ export function buildLevel(scene, quality) {
   });
 
   // Puntos de aparición para enemigos (bordes y esquinas)
-  const spawns = [
+  const spawns = points([
     [-44, -44],
     [0, -46],
     [44, -44],
@@ -303,7 +302,7 @@ export function buildLevel(scene, quality) {
     [20, -46],
     [-46, -25],
     [46, 25],
-  ].map(([x, z]) => new THREE.Vector3(x, 0, z));
+  ]);
 
   // Escaleras de la estación: los enemigos las usan para subir a la plataforma
   const ramps = [
@@ -326,5 +325,5 @@ export function buildLevel(scene, quality) {
     ['health', -20, 0, -40],
   ];
 
-  return { ...built, boxes: B.boxes, spawns, ramps, platform, lamps, nests, pickups, atmos, playerStart: new THREE.Vector3(0, 0, 42) };
+  return { ...built, spawns, ramps, platform, lamps, nests, pickups, atmos, playerStart: new THREE.Vector3(0, 0, 42) };
 }

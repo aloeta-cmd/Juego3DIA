@@ -26,6 +26,9 @@ const ROCKS = 4; // variantes de roca instanciadas: dos para las altas (más det
 const c = new THREE.Color();
 const hashy = (i, j) => noise(i * 7.31 + 0.5, j * 3.17 + 0.5);
 
+/** Lista de [x, z] a ras de suelo como vectores (puntos de aparición). */
+export const points = list => list.map(([x, z]) => new THREE.Vector3(x, 0, z));
+
 /**
  * @param seed semilla del decorado
  * @param opts.quality ajustes de calidad: en «baja» hay menos subdivisiones y menos detalle
@@ -363,6 +366,10 @@ export function createBuilder(seed, { quality = null, salt = 0xefe7e1, saltAmoun
       n += 1.37;
       soft.push(tint(drift(cx - w / 2, cz - d / 2, cx + w / 2, cz + d / 2, { seed: n, uvScale, ...o }), 1.02));
     },
+    /** Varios charcos [x, z, radio]; `at(x, z)` da la altura si no están en el suelo. */
+    puddles(list, at = null) {
+      for (const [x, z, r] of list) b.puddle(x, z, r, at?.(x, z));
+    },
     puddle(x, z, r, y = 0) {
       wet.push(puddle(x, z, r, y + 0.014, rng() * 9, low ? 12 : 18));
       if (!y) flats.push([x, z, r * 1.4]);
@@ -692,7 +699,7 @@ export function createBuilder(seed, { quality = null, salt = 0xefe7e1, saltAmoun
       if (filler) b.fill(lod, filler);
       put(lod.group);
       for (const g of [...solid, ...fine, ...airy, ...glow, ...soft, ...wet]) g.dispose();
-      return { mesh: casters[0], casters, floor: floorMesh, scatter: lod, objects };
+      return { boxes, mesh: casters[0], casters, floor: floorMesh, scatter: lod, objects };
     },
 
     /** Siembra detalle pequeño en manchas, lejos de obstáculos y charcos. */

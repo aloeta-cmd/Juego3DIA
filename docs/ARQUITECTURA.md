@@ -12,7 +12,10 @@ src/
 │   ├── weapon.js        Arsenal (lee src/content/weapons.json)
 │   ├── enemies.js       IA de los Cristálidos y proyectiles (lee enemies.json)
 │   ├── enemyModels.js   modelos y animación por partes de los Cristálidos
-│   ├── bossPart.js      Pieza de jefe dañable (núcleo/escudo)
+│   ├── mission.js       Base de las misiones: haz, anillos, marcadores, director y suministros
+│   ├── bossPart.js      Base de los jefes y blancos rompibles (núcleo, escudo, colmena, sello)
+│   ├── materials.js     Materiales repetidos: cristal emisivo y brillo aditivo
+│   ├── dispose.js       Liberación de recursos de la GPU
 │   ├── builder.js       Construcción de niveles: malla orgánica fusionada + cajas de colisión
 │   ├── organic.js       Formas orgánicas: ruido, losas gastadas, rocas, prismas, chapa, tubos
 │   ├── terrain.js       Costra de sal, suelo ondulado, acantilados, horizonte, charcos y detalle disperso
@@ -21,9 +24,11 @@ src/
 │   ├── meta.js          Taller y progresión (lee progression.json)
 │   ├── achievements.js  Logros declarativos (lee achievements.json)
 │   ├── story.js         Pantallas narrativas (textos en story.json)
-│   └── i18n.js          Traducción en los puntos de salida (en.json + patrones)
+│   ├── i18n.js          Traducción en los puntos de salida
+│   └── i18n-en.js       Inglés: en.json + patrones (no forma parte de la carga inicial)
 ├── content/             Contenido como datos
-│   ├── index.js         Carga, normaliza y (en desarrollo) valida
+│   ├── index.js         Carga y normaliza
+│   ├── raw.js           Contenido sin procesar, para validarlo (solo desarrollo y pruebas)
 │   ├── schema.js        Esquemas + reglas cruzadas
 │   ├── enemies.json, weapons.json, missions.json, directors.json,
 │   ├── progression.json, achievements.json, story.json
@@ -61,6 +66,10 @@ Devuelve un objeto con: `boxes` (Box3 de colisión), `spawns`, `pickups` (`[tipo
 ## Contrato de una misión (`class Mission`)
 
 `constructor(game)`, `reset()`, `update(dt, input)`, `dispose()`, `markers()` → `[{pos, label, kind}]`, `objectiveText()` → `{title, detail, progress}`, `enemyLevel()`, `phaseName()`, `intensity()` (música), `bossName`, `winText`, y opcionalmente `boss`, `targets()` (objetivos dañables), `useTarget`, `onBossKilled()`. Para ganar llama a `game.victory()`.
+
+Extiende `MissionBase` (`engine/mission.js`), que ya trae `dispose()`, `own(...objetos)` (los añade a la escena y los libera al salir), `makeBeam()`, `makeRing()`, `mark()`, `nearest()`, `director()` y `supplies()`. Los jefes extienden `BossBase`, y lo que se rompe a tiros, `Breakable`.
+
+**Regla de memoria:** lo que entra en la escena sale con `release()` (`engine/dispose.js`); `scene.remove()` solo lo oculta y deja su geometría en la GPU. Una textura que usan varias zonas se marca con `userData.shared = true`.
 
 ## Cómo añadir contenido
 
@@ -103,12 +112,12 @@ El juego se escribe en español; `i18n.js` traduce al inglés en los puntos de s
 
 ## Calidad
 
-| Comando                                 | Qué hace                                                                                      |
-| --------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `npm test`                              | Pruebas unitarias (Vitest + happy-dom)                                                        |
-| `npm run test:e2e`                      | Humo de extremo a extremo (Playwright; necesita `npm run build`)                              |
-| `npm run lint` / `npm run format:check` | ESLint y Prettier                                                                             |
-| `npm run budget`                        | Presupuesto de bundle gzip (JS inicial ≤ 215 KB, total ≤ 270 KB, misión ≤ 12 KB, CSS ≤ 10 KB) |
+| Comando                                 | Qué hace                                                                                                                                                  |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm test`                              | Pruebas unitarias (Vitest + happy-dom)                                                                                                                    |
+| `npm run test:e2e`                      | Humo de extremo a extremo (Playwright; necesita `npm run build`)                                                                                          |
+| `npm run lint` / `npm run format:check` | ESLint y Prettier                                                                                                                                         |
+| `npm run budget`                        | Presupuesto de bundle gzip: JS inicial ≤ 200 KB, total ≤ 280 KB, entrar en un nivel ≤ 32 KB, CSS ≤ 10 KB y un máximo por fragmento (`scripts/bundle.mjs`) |
 
 La CI (`.github/workflows/ci.yml`) ejecuta todo en cada PR; el despliegue (`deploy.yml`) repite lint, pruebas y presupuesto antes de publicar.
 
@@ -120,6 +129,8 @@ La CI (`.github/workflows/ci.yml`) ejecuta todo en cada PR; el despliegue (`depl
 - `engine/coach.js` contiene los pasos de la guía de primera partida (texto por dispositivo y condición de avance).
 
 ## Rendimiento
+
+Las cifras actuales y cómo repetirlas están en [rendimiento.md](rendimiento.md). La tabla siguiente es la de la v1.5.
 
 Medido con `window.__perf()` (draw calls, triángulos, geometrías, texturas, programas) en partida, calidad baja:
 

@@ -143,7 +143,6 @@ export function buildNucleo(scene, quality) {
   });
   return {
     ...built,
-    boxes: B.boxes,
     spawns,
     ramps: [],
     platform: null,

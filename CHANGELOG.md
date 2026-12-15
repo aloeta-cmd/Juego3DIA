@@ -2,6 +2,26 @@
 
 Todas las versiones de Salinar. Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versionado semántico.
 
+## [1.8.0] — 2026-12-15 · Optimización
+
+El aspecto y la jugabilidad no cambian. Tablas completas en `docs/rendimiento.md`.
+
+### Rendimiento
+
+- **Descarga**: la carga inicial baja de 203,7 a 186,9 KB. three.js se compila sin WebXR y con los shaders compactados, y la traducción al inglés es una descarga aparte.
+- **Memoria de la GPU**: un tercio menos en calidad alta y media.
+- **Fotograma**: menos draw calls (Cavernas, de 69 a 59 en alta y de 48 a 36 en baja), modelos de enemigo reutilizados y mucha menos memoria reservada por fotograma.
+
+### Corregido
+
+- Cambiar de nivel dejaba geometrías, texturas y materiales en la GPU. Ahora se libera todo.
+
+### Interno
+
+- Base común para las misiones (`engine/mission.js`) y los jefes (`engine/bossPart.js`): haz, anillos, marcadores, director de aparición, suministros y blancos rompibles.
+- Presupuesto de tamaño por fragmento y prueba de fugas al cambiar de nivel.
+- Herramientas para analizar el bundle, buscar fugas y comparar dos versiones píxel a píxel.
+
 ## [1.7.1] — 2026-12-15 · Salina orgánica: segunda pasada
 
 ### Cambiado

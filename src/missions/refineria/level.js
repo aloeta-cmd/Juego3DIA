@@ -2,7 +2,7 @@
 // Torre del faro en el centro, depósitos gigantes, cintas transportadoras,
 // naves de procesado y vetas de cristal luminoso.
 import * as THREE from 'three';
-import { createBuilder } from '../../engine/builder.js';
+import { createBuilder, points } from '../../engine/builder.js';
 import { ATMOSPHERES } from '../../content/index.js';
 import layout from './layout.json';
 
@@ -298,7 +298,7 @@ export function buildRefineria(scene, quality) {
   ].map(([x, z]) => B.lamp(x, z, C.metalD, { h: 5, lampHex: C.amber, glowing: true }));
 
   // ---------- Charcos y decorado exterior ----------
-  for (const [x, z, r] of [
+  B.puddles([
     [-4, 33, 2],
     [7, 21, 1.5],
     [-17, 8, 2.2],
@@ -310,8 +310,7 @@ export function buildRefineria(scene, quality) {
     [-41, 14, 1.4],
     [44, 24, 1.8],
     [2, 45, 1.3],
-  ])
-    B.puddle(x, z, r);
+  ]);
   // horizonte industrial irregular: cada tramo con otra máquina y otra altura
   const kinds = [0, 2, 4, 1, 3, 0, 4, 2, 0, 3, 1, 4, 0, 2, 3, 4];
   kinds.forEach((kind, i) => {
@@ -343,7 +342,7 @@ export function buildRefineria(scene, quality) {
     },
   });
 
-  const spawns = [
+  const spawns = points([
     [-44, -44],
     [-20, -46],
     [20, -46],
@@ -354,7 +353,7 @@ export function buildRefineria(scene, quality) {
     [46, 20],
     [-40, 46],
     [40, 46],
-  ].map(([x, z]) => new THREE.Vector3(x, 0, z));
+  ]);
   const ramps = [
     { bottom: new THREE.Vector3(-2.6, 0, P + 8), top: new THREE.Vector3(-2.6, PH, P - 1.2) },
     { bottom: new THREE.Vector3(2.6, 0, -P - 8), top: new THREE.Vector3(2.6, PH, -P + 1.2) },
@@ -373,7 +372,6 @@ export function buildRefineria(scene, quality) {
   ];
   return {
     ...built,
-    boxes: B.boxes,
     spawns,
     ramps,
     nests,

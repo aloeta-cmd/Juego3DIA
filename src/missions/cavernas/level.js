@@ -2,7 +2,7 @@
 // distintas alturas, agua salada que frena, cristales luminiscentes y puntos
 // de anclaje para el gancho de cristal.
 import * as THREE from 'three';
-import { createBuilder } from '../../engine/builder.js';
+import { createBuilder, points } from '../../engine/builder.js';
 import { block, grid, noise } from '../../engine/organic.js';
 import { puddle, rippleNormals } from '../../engine/terrain.js';
 import { ATMOSPHERES } from '../../content/index.js';
@@ -143,19 +143,21 @@ export function buildCavernas(scene, quality) {
     }
   }
   // charcos que quedan sobre las terrazas
-  for (const [x, z, r] of [
-    [-38, 12, 1.5],
-    [-31, 3, 1.3],
-    [-39, -14, 1.2],
-    [-25, -26, 1.6],
-    [-37, -27, 1.8],
-    [22, -38, 1.7],
-    [36, -33, 1.6],
-    [29, 15, 1.4],
-    [39, 3, 1.5],
-    [-3.5, 36, 1],
-  ])
-    B.puddle(x, z, r, groundAt(x, z) + 0.045);
+  B.puddles(
+    [
+      [-38, 12, 1.5],
+      [-31, 3, 1.3],
+      [-39, -14, 1.2],
+      [-25, -26, 1.6],
+      [-37, -27, 1.8],
+      [22, -38, 1.7],
+      [36, -33, 1.6],
+      [29, 15, 1.4],
+      [39, 3, 1.5],
+      [-3.5, 36, 1],
+    ],
+    (x, z) => groundAt(x, z) + 0.045,
+  );
   // vetas de cristal luminoso (algunas sobre las terrazas)
   const hues = [C.cCyan, C.cTeal, C.cViolet, C.cPink];
   [
@@ -258,7 +260,7 @@ export function buildCavernas(scene, quality) {
     return m;
   });
 
-  const spawns = [
+  const spawns = points([
     [-40, -40],
     [-20, -40],
     [20, -10],
@@ -269,7 +271,7 @@ export function buildCavernas(scene, quality) {
     [12, 34],
     [-12, 34],
     [0, -20],
-  ].map(([x, z]) => new THREE.Vector3(x, 0, z));
+  ]);
   const anchors = [
     new THREE.Vector3(-22, 9.5, -24), // T1/agua → T2
     new THREE.Vector3(18, 13.5, -25), // → T3
@@ -297,7 +299,6 @@ export function buildCavernas(scene, quality) {
   ];
   return {
     ...built,
-    boxes: B.boxes,
     spawns,
     ramps,
     nests,

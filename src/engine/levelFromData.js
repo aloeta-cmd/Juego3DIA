@@ -203,7 +203,6 @@ export function buildFromData(data, scene, quality = null) {
 
   return {
     ...built,
-    boxes: B.boxes,
     spawns: data.spawns.map(v3),
     pickups: (data.pickups || []).map(p => [p.kind, p.x, p.y || 0, p.z]),
     anchors: (data.anchors || []).map(v3),
